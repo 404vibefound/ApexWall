@@ -1,0 +1,881 @@
+"""Multi-site parallel wallpaper search & discovery engine."""
+
+from __future__ import annotations
+
+import json
+import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
+from urllib.parse import quote_plus, urljoin
+
+import requests
+from bs4 import BeautifulSoup
+
+from .config import DEFAULT_HEADERS
+from .extractor import strip_resize_params
+from .http_client import http_get
+
+
+@dataclass
+class DiscoverItem:
+    """A wallpaper item returned from a web discovery source."""
+
+    title: str
+    thumb_url: str
+    full_url: str
+    page_url: str
+    resolution: str
+    source: str
+
+
+def fetch_wallhaven(
+    query: str = "",
+    page: int = 1,
+    min_res: str = "1920x1080",
+    ratios: str = "16x10,16x9",
+) -> list[DiscoverItem]:
+    """Query Wallhaven's public search API (strictly landscape)."""
+    sorting = "relevance" if query.strip() else ("toplist", "favorites", "views", "random")[(page - 1) % 4]
+    wh_page = page if query.strip() else ((page - 1) // 4) + 1
+    params = {
+        "purity": "100",
+        "categories": "111",
+        "atleast": min_res,
+        "sorting": sorting,
+        "topRange": "1M",
+        "page": str(wh_page),
+    }
+    if ratios:
+        params["ratios"] = ratios
+    if query.strip():
+        params["q"] = query.strip()
+
+    headers = dict(DEFAULT_HEADERS)
+    headers["Accept"] = "application/json"
+
+    resp = http_get(
+        "https://wallhaven.cc/api/v1/search",
+        params=params,
+        headers=headers,
+        timeout=12,
+    )
+    resp.raise_for_status()
+    payload = resp.json()
+
+    items: list[DiscoverItem] = []
+    for row in payload.get("data", []):
+        full_url = row.get("path", "")
+        thumb_url = (row.get("thumbs") or {}).get("large") or (row.get("thumbs") or {}).get("small") or ""
+        if not full_url or not thumb_url:
+            continue
+        dim_x = int(row.get("dimension_x") or 0)
+        dim_y = int(row.get("dimension_y") or 0)
+        if dim_x and dim_y and dim_x < dim_y * 1.25:
+            continue
+        items.append(
+            DiscoverItem(
+                title=f"Wallhaven {row.get('id', '')}".strip(),
+                thumb_url=thumb_url,
+                full_url=full_url,
+                page_url=row.get("url") or full_url,
+                resolution=row.get("resolution") or "HD+",
+                source="Wallhaven",
+            )
+        )
+    return items
+
+
+def fetch_pinterest_wallpapers(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Extract landscape Pinterest wallpapers via wide-aspect web index + pinimg upgrade."""
+    q = query.strip() or "aesthetic dark cyberpunk anime landscape"
+    first = (page - 1) * 24 + 1
+    search_q = f"pinterest {q} desktop wallpaper 4k"
+    url = (
+        f"https://www.bing.com/images/async?q={quote_plus(search_q)}"
+        f"&first={first}&count=28&qft=+filterui:imagesize-wallpaper+filterui:aspect-wide"
+    )
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+    resp.raise_for_status()
+
+    soup = BeautifulSoup(resp.text, "lxml")
+    items: list[DiscoverItem] = []
+    for tag in soup.find_all("a", class_="iusc"):
+        raw_m = tag.get("m")
+        if not raw_m:
+            continue
+        try:
+            meta = json.loads(raw_m)
+        except Exception:
+            continue
+        murl = meta.get("murl") or ""
+        turl = meta.get("turl") or ""
+        purl = meta.get("purl") or murl
+        title = (meta.get("t") or "Pinterest Wallpaper").strip()
+        if not murl or not turl:
+            continue
+        upgraded = strip_resize_params(murl)
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=turl,
+                full_url=upgraded,
+                page_url=purl,
+                resolution="Pinterest Wide",
+                source="Pinterest",
+            )
+        )
+    return items
+
+
+def fetch_bing_web_wallpapers(query: str = "", page: int = 1, min_res: str = "1920x1080") -> list[DiscoverItem]:
+    """Search across all wallpaper websites via Bing Image Search (strictly landscape/wallpaper)."""
+    q = query.strip() or "cyberpunk neon aesthetic dark"
+    res_hint = "4k uhd" if "3840" in min_res else ("ultrawide" if "3440" in min_res else "4k")
+    search_q = f"{q} {res_hint} desktop wallpaper"
+    first = (page - 1) * 24 + 1
+
+    url = (
+        f"https://www.bing.com/images/async?q={quote_plus(search_q)}"
+        f"&first={first}&count=24&qft=+filterui:imagesize-wallpaper+filterui:aspect-wide"
+    )
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+    resp.raise_for_status()
+
+    soup = BeautifulSoup(resp.text, "lxml")
+    items: list[DiscoverItem] = []
+    for tag in soup.find_all("a", class_="iusc"):
+        raw_m = tag.get("m")
+        if not raw_m:
+            continue
+        try:
+            meta = json.loads(raw_m)
+        except Exception:
+            continue
+        murl = meta.get("murl") or ""
+        turl = meta.get("turl") or ""
+        purl = meta.get("purl") or murl
+        title = (meta.get("t") or "Web Wallpaper").strip()
+        if not murl or not turl:
+            continue
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=turl,
+                full_url=strip_resize_params(murl),
+                page_url=purl,
+                resolution="Web HD+",
+                source="Web Search",
+            )
+        )
+    return items
+
+
+def fetch_4kwallpapers(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Fetch 4K / Uncompressed PNG wallpapers from 4kwallpapers.com."""
+    if query.strip():
+        url = f"https://4kwallpapers.com/search/?q={quote_plus(query.strip())}&page={page}"
+    else:
+        url = f"https://4kwallpapers.com/best-wallpapers/?page={page}"
+
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+    resp.raise_for_status()
+    soup = BeautifulSoup(resp.text, "lxml")
+
+    items: list[DiscoverItem] = []
+    for img in soup.select("img"):
+        src = img.get("data-src") or img.get("src") or ""
+        if "/images/walls/thumbs" not in src:
+            continue
+        parent_a = img.find_parent("a", href=True)
+        if not parent_a:
+            continue
+        page_url = urljoin("https://4kwallpapers.com", parent_a["href"])
+        thumb_url = urljoin("https://4kwallpapers.com", src)
+        title = (img.get("alt") or parent_a.get("title") or "4KWallpaper").strip()
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=thumb_url,
+                full_url=page_url,  # Extractor resolves full 4K/PNG asset from detail page
+                page_url=page_url,
+                resolution="4K / PNG",
+                source="4KWallpapers",
+            )
+        )
+    return items
+
+
+def fetch_hdqwalls(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Fetch 4K/5K/8K wallpapers from hdqwalls.com (direct full-res CDN upgrade)."""
+    if query.strip():
+        url = f"https://hdqwalls.com/search?q={quote_plus(query.strip())}&page={page}"
+    else:
+        url = f"https://hdqwalls.com/latest-wallpapers/page/{page}"
+
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+    resp.raise_for_status()
+    soup = BeautifulSoup(resp.text, "lxml")
+
+    items: list[DiscoverItem] = []
+    for img in soup.select("img"):
+        src = img.get("data-src") or img.get("src") or ""
+        if "/wallpapers/bthumb/" not in src and "/wallpapers/thumb/" not in src:
+            continue
+        parent_a = img.find_parent("a", href=True)
+        page_url = urljoin("https://hdqwalls.com", parent_a["href"]) if parent_a else src
+        full_url = src.replace("/wallpapers/bthumb/", "/wallpapers/").replace("/wallpapers/thumb/", "/wallpapers/")
+        title = (img.get("alt") or "HDQWalls 4K").strip()
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=src,
+                full_url=full_url,
+                page_url=page_url,
+                resolution="HDQWalls 4K",
+                source="HDQWalls",
+            )
+        )
+    return items
+
+
+def fetch_uhdpaper(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Fetch 4K/8K gaming, anime, neon, and car wallpapers from uhdpaper.com."""
+    q = query.strip() or "cyberpunk"
+    url = f"https://www.uhdpaper.com/search?q={quote_plus(q)}"
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+    resp.raise_for_status()
+    soup = BeautifulSoup(resp.text, "lxml")
+
+    items: list[DiscoverItem] = []
+    for img in soup.select("img"):
+        src = img.get("data-src") or img.get("src") or ""
+        if "img.uhdpaper.com/wallpaper/" not in src:
+            continue
+        parent_a = img.find_parent("a", href=True)
+        page_url = parent_a["href"] if parent_a else src
+        title = (img.get("alt") or "UHDpaper 4K").strip()
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=src,
+                full_url=src,
+                page_url=page_url,
+                resolution="UHDpaper 4K",
+                source="UHDpaper",
+            )
+        )
+    return items
+
+
+def fetch_alphacoders(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Fetch HD/4K/8K wallpapers from Wallpaper Abyss (wall.alphacoders.com)."""
+    if query.strip():
+        url = f"https://wall.alphacoders.com/search.php?search={quote_plus(query.strip())}&page={page}"
+    else:
+        url = f"https://wall.alphacoders.com/popular.php?page={page}"
+
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+    resp.raise_for_status()
+    soup = BeautifulSoup(resp.text, "lxml")
+
+    items: list[DiscoverItem] = []
+    for a in soup.select("a[href]"):
+        if "big.php" not in a["href"]:
+            continue
+        img = a.find("img")
+        if not img:
+            continue
+        thumb = img.get("data-src") or img.get("src") or ""
+        if not thumb:
+            continue
+        page_url = urljoin("https://wall.alphacoders.com", a["href"])
+        full_url = re.sub(r"/(thumb-\d+-|thumbbig-)", "/", thumb)
+        title = (img.get("alt") or a.get("title") or "Alpha Coders 4K").strip()
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=thumb,
+                full_url=full_url,
+                page_url=page_url,
+                resolution="AlphaCoders 4K+",
+                source="Alpha Coders",
+            )
+        )
+    return items
+
+
+def fetch_wallpapersden(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Fetch 4K/5K/8K gaming & digital art wallpapers from wallpapersden.com."""
+    if query.strip():
+        url = f"https://wallpapersden.com/search?q={quote_plus(query.strip())}&page={page}"
+    else:
+        url = f"https://wallpapersden.com/page/{page}/"
+
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+    resp.raise_for_status()
+    soup = BeautifulSoup(resp.text, "lxml")
+
+    items: list[DiscoverItem] = []
+    for a in soup.select("a[href]"):
+        img = a.find("img")
+        if not img:
+            continue
+        thumb = img.get("data-src") or img.get("src") or ""
+        if "images.wallpapersden.com" not in thumb:
+            continue
+        page_url = urljoin("https://wallpapersden.com", a["href"])
+        title = (img.get("alt") or a.get("title") or "WallpapersDen 4K").strip()
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=thumb,
+                full_url=page_url,
+                page_url=page_url,
+                resolution="WallpapersDen 4K",
+                source="WallpapersDen",
+            )
+        )
+    return items
+
+
+def fetch_artstation(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Search ArtStation projects for 4K digital & concept art."""
+    q = query.strip() or "cyberpunk environment"
+    url = f"https://www.artstation.com/api/v2/search/projects.json?query={quote_plus(q)}&page={page}&per_page=16"
+    headers = dict(DEFAULT_HEADERS)
+    headers["Accept"] = "application/json"
+
+    resp = http_get(url, headers=headers, timeout=12)
+    resp.raise_for_status()
+    data = resp.json().get("data") or []
+
+    items: list[DiscoverItem] = []
+    for proj in data:
+        if proj.get("is_adult_content") or proj.get("hide_as_adult"):
+            continue
+        thumb = proj.get("smaller_square_cover_url") or ""
+        page_url = proj.get("url") or ""
+        if not thumb or not page_url:
+            continue
+        items.append(
+            DiscoverItem(
+                title=(proj.get("title") or "ArtStation Artwork")[:48],
+                thumb_url=thumb,
+                # Extractor resolves ArtStation artwork URLs via /projects/<hash>.json to 4K assets
+                full_url=page_url,
+                page_url=page_url,
+                resolution="ArtStation 4K",
+                source="ArtStation",
+            )
+        )
+    return items
+
+
+def fetch_wikimedia(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Search Wikimedia Commons for high-resolution photography & art."""
+    q = query.strip() or "mountain aurora landscape"
+    offset = (page - 1) * 16
+    params = {
+        "action": "query",
+        "generator": "search",
+        "gsrsearch": f"{q} filetype:bitmap",
+        "gsrnamespace": "6",
+        "gsrlimit": "16",
+        "gsroffset": str(offset),
+        "prop": "imageinfo",
+        "iiprop": "url|size",
+        "iiurlwidth": "420",
+        "format": "json",
+    }
+    headers = {"User-Agent": "ApexWall/1.0 (https://github.com/apexwall; desktop-wallpaper-studio)"}
+    resp = http_get("https://commons.wikimedia.org/w/api.php", params=params, headers=headers, timeout=12)
+    resp.raise_for_status()
+    pages = (resp.json().get("query") or {}).get("pages") or {}
+
+    items: list[DiscoverItem] = []
+    for info in pages.values():
+        ii = (info.get("imageinfo") or [{}])[0]
+        w, h = ii.get("width", 0), ii.get("height", 0)
+        if w < 1280 or h < 720:
+            continue
+        full_url = ii.get("url") or ""
+        thumb_url = ii.get("thumburl") or full_url
+        if not full_url:
+            continue
+        title = (info.get("title") or "Wikimedia").replace("File:", "").rsplit(".", 1)[0]
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=thumb_url,
+                full_url=full_url,
+                page_url=ii.get("descriptionurl") or full_url,
+                resolution=f"{w}×{h}",
+                source="Wikimedia",
+            )
+        )
+    return items
+
+
+def fetch_nasa(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Search NASA Image Library for high-res space & earth imagery."""
+    q = query.strip() or "nebula galaxy"
+    resp = http_get(
+        "https://images-api.nasa.gov/search",
+        params={"q": q, "media_type": "image", "page": str(page)},
+        headers=DEFAULT_HEADERS,
+        timeout=12,
+    )
+    resp.raise_for_status()
+    raw_items = (resp.json().get("collection") or {}).get("items") or []
+
+    items: list[DiscoverItem] = []
+    for entry in raw_items[:14]:
+        data = (entry.get("data") or [{}])[0]
+        links = entry.get("links") or []
+        thumb = links[0].get("href", "") if links else ""
+        nasa_id = data.get("nasa_id", "")
+        if not thumb or not nasa_id:
+            continue
+        # NASA original assets follow ~orig.jpg or can be resolved from asset manifest
+        orig_guess = thumb.replace("~thumb.", "~orig.")
+        items.append(
+            DiscoverItem(
+                title=(data.get("title") or nasa_id)[:48],
+                thumb_url=thumb,
+                full_url=orig_guess,
+                page_url=f"https://images.nasa.gov/details/{nasa_id}",
+                resolution="NASA Orig",
+                source="NASA",
+            )
+        )
+    return items
+
+
+def _fetch_motionbgs(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    if query.strip():
+        url = f"https://motionbgs.com/search?q={quote_plus(query.strip())}&page={page}"
+    else:
+        url = f"https://motionbgs.com/?page={page}"
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=10)
+    resp.raise_for_status()
+    soup = BeautifulSoup(resp.text, "lxml")
+    items: list[DiscoverItem] = []
+    for a in soup.select("a[href]"):
+        img = a.find("img")
+        if not img:
+            continue
+        src = img.get("data-src") or img.get("src") or ""
+        if "/media/" not in src:
+            continue
+        page_url = urljoin("https://motionbgs.com", a["href"])
+        thumb_url = urljoin("https://motionbgs.com", src)
+        title = (img.get("alt") or a.get("title") or "MotionBGs 4K").strip()
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=thumb_url,
+                full_url=page_url,
+                page_url=page_url,
+                resolution="MotionBGs 4K",
+                source="MotionBGs",
+            )
+        )
+    return items
+
+
+def _fetch_moewalls(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    if query.strip():
+        url = f"https://moewalls.com/page/{page}/?s={quote_plus(query.strip())}"
+    else:
+        url = f"https://moewalls.com/page/{page}/"
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=10)
+    resp.raise_for_status()
+    soup = BeautifulSoup(resp.text, "lxml")
+    items: list[DiscoverItem] = []
+    for a in soup.select("a[href]"):
+        img = a.find("img")
+        if not img:
+            continue
+        src = img.get("data-src") or img.get("src") or ""
+        if "wp-content/uploads" not in src or "logo" in src.lower():
+            continue
+        page_url = a["href"]
+        title = (img.get("alt") or a.get("title") or "MoeWalls 4K").strip()
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=src,
+                full_url=page_url,
+                page_url=page_url,
+                resolution="MoeWalls 4K",
+                source="MoeWalls",
+            )
+        )
+    return items
+
+
+def _fetch_desktophut(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    if query.strip():
+        url = f"https://www.desktophut.com/search?q={quote_plus(query.strip())}&page={page}"
+    else:
+        url = f"https://www.desktophut.com/?page={page}"
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=10)
+    resp.raise_for_status()
+    soup = BeautifulSoup(resp.text, "lxml")
+    items: list[DiscoverItem] = []
+    for a in soup.select("a[href]"):
+        img = a.find("img")
+        if not img:
+            continue
+        src = img.get("data-src") or img.get("src") or ""
+        if not src or "logo" in src.lower() or src.startswith("data:"):
+            continue
+        page_url = urljoin("https://www.desktophut.com", a["href"])
+        thumb_url = urljoin("https://www.desktophut.com", src)
+        title = (img.get("alt") or a.get("title") or "DesktopHut 4K").strip()
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=thumb_url,
+                full_url=page_url,
+                page_url=page_url,
+                resolution="DesktopHut",
+                source="DesktopHut",
+            )
+        )
+    return items
+
+
+def _fetch_lullpane(query: str = "") -> list[DiscoverItem]:
+    url = "https://lullpane.com/"
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=10)
+    resp.raise_for_status()
+    soup = BeautifulSoup(resp.text, "lxml")
+    items: list[DiscoverItem] = []
+    q = query.strip().lower()
+    for a in soup.select("a[href]"):
+        img = a.find("img")
+        if not img:
+            continue
+        src = img.get("data-src") or img.get("src") or ""
+        if not src or "logo" in src.lower() or src.startswith("data:"):
+            continue
+        title = (img.get("alt") or a.get("title") or "Lullpane 4K").strip()
+        if q and q not in title.lower() and q not in a["href"].lower():
+            continue
+        page_url = urljoin("https://lullpane.com", a["href"])
+        thumb_url = urljoin("https://lullpane.com", src)
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=thumb_url,
+                full_url=page_url,
+                page_url=page_url,
+                resolution="Lullpane 4K",
+                source="Lullpane",
+            )
+        )
+    return items
+
+
+def _fetch_youtube_live(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    try:
+        import yt_dlp  # type: ignore
+    except ImportError:
+        return []
+
+    q = query.strip() or "cyberpunk neon aesthetic"
+    search_term = f"{q} 4k live wallpaper loop"
+    count = 14 * page
+    ydl_opts = {"quiet": True, "no_warnings": True, "extract_flat": True}
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        info = ydl.extract_info(f"ytsearch{count}:{search_term}", download=False)
+    entries = (info or {}).get("entries") or []
+    start = (page - 1) * 14
+
+    items: list[DiscoverItem] = []
+    for entry in entries[start:]:
+        vid_id = entry.get("id") or ""
+        vid_url = entry.get("url") or (f"https://www.youtube.com/watch?v={vid_id}" if vid_id else "")
+        if not vid_url:
+            continue
+        thumb = f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg" if vid_id else ""
+        if not thumb:
+            continue
+        items.append(
+            DiscoverItem(
+                title=(entry.get("title") or "4K Live Loop")[:48],
+                thumb_url=thumb,
+                full_url=vid_url,
+                page_url=vid_url,
+                resolution="YouTube 4K",
+                source="YouTube 4K",
+            )
+        )
+    return items
+
+
+def _fetch_backiee_live(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    url = f"https://backiee.com/live-wallpapers?page={page}"
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=10)
+    resp.raise_for_status()
+    soup = BeautifulSoup(resp.text, "lxml")
+    items: list[DiscoverItem] = []
+    q = query.strip().lower()
+    for a in soup.select("a[href]"):
+        if "/live-wallpaper/" not in a["href"]:
+            continue
+        img = a.find("img")
+        if not img:
+            continue
+        src = img.get("data-src") or img.get("src") or ""
+        if not src:
+            continue
+        title = (img.get("alt") or a.get("title") or "Backiee Live").strip()
+        if q and q not in title.lower() and q not in a["href"].lower():
+            continue
+        page_url = urljoin("https://backiee.com", a["href"])
+        thumb_url = urljoin("https://backiee.com", src)
+        items.append(
+            DiscoverItem(
+                title=title[:48],
+                thumb_url=thumb_url,
+                full_url=page_url,
+                page_url=page_url,
+                resolution="Backiee LIVE",
+                source="Backiee Live",
+            )
+        )
+    return items
+
+
+def _fetch_pixabay_videos(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Fetch clean, watermark-free 4K/1080p MP4 loops from Pixabay Videos."""
+    q = query.strip() or "neon"
+    url = f"https://pixabay.com/videos/search/{quote_plus(q)}/?pagi={page}"
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+    resp.raise_for_status()
+
+    tiny_mp4s = re.findall(r"https://cdn\.pixabay\.com/video/[a-zA-Z0-9/_.-]+_tiny\.mp4", resp.text)
+    seen: set[str] = set()
+    items: list[DiscoverItem] = []
+    for tiny in tiny_mp4s:
+        large = tiny.replace("_tiny.mp4", "_large.mp4")
+        if large in seen:
+            continue
+        seen.add(large)
+        # Pixabay video thumbnails share the same path prefix with _640x360.jpg
+        thumb = tiny.replace("_tiny.mp4", "_640x360.jpg")
+        items.append(
+            DiscoverItem(
+                title=f"{q.title()} 4K Loop",
+                thumb_url=thumb,
+                full_url=large,
+                page_url=large,
+                resolution="4K MP4",
+                source="Pixabay 4K",
+            )
+        )
+    return items
+
+
+def _fetch_pexels_videos(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Fetch watermark-free UHD/4K MP4 loops from Pexels Videos."""
+    q = query.strip() or "neon"
+    url = f"https://www.pexels.com/search/videos/{quote_plus(q)}/?page={page}&orientation=landscape"
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+    resp.raise_for_status()
+
+    uhd_matches = re.findall(
+        r"https://videos\.pexels\.com/video-files/([0-9]+)/[a-zA-Z0-9_.-]+(?:uhd|hd)_[0-9_]+fps\.mp4",
+        resp.text,
+    )
+    all_matches = re.findall(
+        r"(https://videos\.pexels\.com/video-files/([0-9]+)/[a-zA-Z0-9_.-]+\.mp4)",
+        resp.text,
+    )
+    best_by_id: dict[str, str] = {}
+    for full_mp4, vid_id in all_matches:
+        prev = best_by_id.get(vid_id)
+        if prev is None or ("uhd_" in full_mp4 and "uhd_" not in prev) or ("hd_" in full_mp4 and "sd_" in prev):
+            best_by_id[vid_id] = full_mp4
+
+    items: list[DiscoverItem] = []
+    for vid_id, mp4_url in best_by_id.items():
+        thumb = f"https://images.pexels.com/videos/{vid_id}/pexels-photo-{vid_id}.jpeg?auto=compress&cs=tinysrgb&w=420"
+        items.append(
+            DiscoverItem(
+                title=f"{q.title()} UHD Loop",
+                thumb_url=thumb,
+                full_url=mp4_url,
+                page_url=mp4_url,
+                resolution="Pexels 4K",
+                source="Pexels 4K",
+            )
+        )
+    return items
+
+
+def _fetch_mixkit_videos(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Fetch watermark-free MP4 loops from Mixkit."""
+    q = query.strip() or "neon"
+    url = f"https://mixkit.co/free-stock-video/{quote_plus(q)}/?page={page}"
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+    resp.raise_for_status()
+
+    ids = re.findall(r"https://assets\.mixkit\.co/videos/([0-9]+)/\1-thumb-[0-9]+-0\.jpg", resp.text)
+    seen: set[str] = set()
+    items: list[DiscoverItem] = []
+    for vid_id in ids:
+        if vid_id in seen:
+            continue
+        seen.add(vid_id)
+        thumb = f"https://assets.mixkit.co/videos/{vid_id}/{vid_id}-thumb-720-0.jpg"
+        mp4 = f"https://assets.mixkit.co/videos/{vid_id}/{vid_id}-720.mp4"
+        items.append(
+            DiscoverItem(
+                title=f"{q.title()} Mixkit Loop",
+                thumb_url=thumb,
+                full_url=mp4,
+                page_url=mp4,
+                resolution="Mixkit HD",
+                source="Mixkit",
+            )
+        )
+    return items
+
+
+def _fetch_coverr_videos(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Fetch watermark-free MP4 loops from Coverr."""
+    q = query.strip() or "neon"
+    url = f"https://coverr.co/s?q={quote_plus(q)}&page={page}"
+    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+    resp.raise_for_status()
+
+    slugs = re.findall(r"https://cdn\.coverr\.co/videos/([a-zA-Z0-9_-]+)/(?:360p|720p|1080p)\.mp4", resp.text)
+    seen: set[str] = set()
+    items: list[DiscoverItem] = []
+    for slug in slugs:
+        if slug in seen:
+            continue
+        seen.add(slug)
+        thumb = f"https://cdn.coverr.co/videos/{slug}/thumbnail.jpg"
+        mp4 = f"https://cdn.coverr.co/videos/{slug}/1080p.mp4"
+        items.append(
+            DiscoverItem(
+                title=f"{q.title()} Coverr Loop",
+                thumb_url=thumb,
+                full_url=mp4,
+                page_url=mp4,
+                resolution="Coverr 1080p",
+                source="Coverr",
+            )
+        )
+    return items
+
+
+def fetch_live_videos(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Aggregate clean, watermark-free, landscape 4K live video loops across 5 sources."""
+    tasks = [
+        lambda: _fetch_motionbgs(query=query, page=page),
+        lambda: _fetch_pexels_videos(query=query, page=page),
+        lambda: _fetch_mixkit_videos(query=query, page=page),
+        lambda: _fetch_coverr_videos(query=query, page=page),
+        lambda: _fetch_pixabay_videos(query=query, page=page),
+    ]
+
+    buckets: list[list[DiscoverItem]] = []
+    with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+        futures = [pool.submit(fn) for fn in tasks]
+        for fut in as_completed(futures):
+            try:
+                res = fut.result()
+                if res:
+                    buckets.append(res)
+            except Exception:
+                pass
+
+    merged: list[DiscoverItem] = []
+    seen: set[str] = set()
+    max_len = max((len(b) for b in buckets), default=0)
+    for i in range(max_len):
+        for bucket in buckets:
+            if i < len(bucket):
+                it = bucket[i]
+                if it.full_url not in seen:
+                    seen.add(it.full_url)
+                    merged.append(it)
+    return merged
+
+
+def search_discover(
+    source: str,
+    query: str = "",
+    page: int = 1,
+    min_res: str = "1920x1080",
+    ratios: str = "16x10,16x9",
+) -> list[DiscoverItem]:
+    """Search one source or aggregate all landscape wallpaper sources in parallel."""
+    if source == "Live Videos (4K)":
+        return fetch_live_videos(query=query, page=page)
+    if source == "Alpha Coders":
+        return fetch_alphacoders(query=query, page=page)
+    if source == "WallpapersDen":
+        return fetch_wallpapersden(query=query, page=page)
+    if source == "Wallhaven":
+        return fetch_wallhaven(query=query, page=page, min_res=min_res, ratios=ratios)
+    if source == "4KWallpapers":
+        return fetch_4kwallpapers(query=query, page=page)
+    if source == "HDQWalls":
+        return fetch_hdqwalls(query=query, page=page)
+    if source == "UHDpaper":
+        return fetch_uhdpaper(query=query, page=page)
+    if source == "Pinterest":
+        return fetch_pinterest_wallpapers(query=query, page=page)
+    if source == "Web Search (All Sites)":
+        return fetch_bing_web_wallpapers(query=query, page=page, min_res=min_res)
+    if source == "ArtStation":
+        return fetch_artstation(query=query, page=page)
+    if source == "Wikimedia 4K":
+        return fetch_wikimedia(query=query, page=page)
+    if source == "NASA Space":
+        return fetch_nasa(query=query, page=page)
+
+    # Default: "All Sources" parallel fan-out across all top-tier landscape wallpaper sites
+    tasks = [
+        lambda: fetch_alphacoders(query=query, page=page),
+        lambda: fetch_wallpapersden(query=query, page=page),
+        lambda: fetch_4kwallpapers(query=query, page=page),
+        lambda: fetch_hdqwalls(query=query, page=page),
+        lambda: fetch_wallhaven(query=query, page=page, min_res=min_res, ratios=ratios),
+        lambda: fetch_uhdpaper(query=query, page=page),
+        lambda: fetch_pinterest_wallpapers(query=query, page=page),
+        lambda: fetch_bing_web_wallpapers(query=query, page=page, min_res=min_res),
+        lambda: fetch_artstation(query=query, page=page),
+    ]
+    if any(k in query.lower() for k in ("space", "nebula", "galaxy", "planet", "moon", "earth", "cosmos")):
+        tasks.append(lambda: fetch_nasa(query=query, page=page))
+
+    buckets: list[list[DiscoverItem]] = []
+    with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+        futures = [pool.submit(fn) for fn in tasks]
+        for fut in as_completed(futures):
+            try:
+                res = fut.result()
+                if res:
+                    buckets.append(res)
+            except Exception:
+                pass
+
+    # Interleave results from different websites so the grid is diverse
+    merged: list[DiscoverItem] = []
+    seen_urls: set[str] = set()
+    max_len = max((len(b) for b in buckets), default=0)
+    for i in range(max_len):
+        for bucket in buckets:
+            if i < len(bucket):
+                item = bucket[i]
+                if item.full_url not in seen_urls:
+                    seen_urls.add(item.full_url)
+                    merged.append(item)
+    return merged
