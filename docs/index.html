@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ApexWall — Free 4K &amp; Live Wallpapers App (Windows &amp; Android)</title>
-  <meta name="description" content="Download ApexWall for Windows 10/11 (.exe) and Android (.apk) — free lossless 4K &amp; 8K wallpapers, vertical portrait 4K phone backgrounds, and 4K live MP4 video loops." />
+  <title>ApexWall — Lossless 4K &amp; Live Wallpapers (Windows &amp; Android)</title>
+  <meta name="description" content="Download ApexWall for Windows 10/11 (.exe) and Android (.apk) — uncompressed 4K &amp; 8K wallpapers, vertical portrait 4K phone backgrounds, and 1080p/4K live MP4 video loops." />
   <meta name="keywords" content="windows wallpapers, android 4k wallpapers, portrait 4k wallpapers, 4k windows wallpaper app, free live wallpaper windows 11, lossless png wallpaper, android live wallpaper apk" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://404vibefound.github.io/ApexWall/" />
@@ -12,15 +12,15 @@
 
   <!-- OpenGraph / Social -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="ApexWall — Free 4K &amp; Live Windows Wallpapers App" />
-  <meta property="og:description" content="Auto-detects your Windows display, extracts uncompressed 4K/8K wallpapers from 10+ archives, and plays 4K live video loops behind desktop icons." />
+  <meta property="og:title" content="ApexWall — Lossless 4K &amp; Live Wallpapers (Windows &amp; Android)" />
+  <meta property="og:description" content="Detects your screen resolution, pulls uncompressed 4K/8K wallpapers from Wallhaven, Pinterest, WallpapersCraft &amp; 4KWallpapers, and runs 4K live MP4 loops." />
   <meta property="og:url" content="https://404vibefound.github.io/ApexWall/" />
   <meta property="og:image" content="https://404vibefound.github.io/ApexWall/assets/apexwall.png" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="ApexWall — Free 4K &amp; Live Windows Wallpapers App" />
-  <meta name="twitter:description" content="Lossless 4K PNG &amp; Live MP4 wallpapers for Windows 10 and Windows 11. Portable EXE, no Python required." />
+  <meta name="twitter:title" content="ApexWall — Lossless 4K &amp; Live Wallpapers" />
+  <meta name="twitter:description" content="Lossless 4K PNG &amp; Live MP4 wallpapers for Windows 10/11 (.exe) and Android 8+ (.apk)." />
   <meta name="twitter:image" content="https://404vibefound.github.io/ApexWall/assets/apexwall.png" />
 
   <!-- Structured Data for Google Search -->
@@ -31,7 +31,7 @@
     "name": "ApexWall",
     "operatingSystem": "Windows 10, Windows 11, Android 8.0+",
     "applicationCategory": "DesktopEnhancementApplication",
-    "softwareVersion": "2.0.1",
+    "softwareVersion": "2.3.1",
     "url": "https://404vibefound.github.io/ApexWall/",
     "downloadUrl": "https://github.com/404vibefound/ApexWall/releases/latest/download/ApexWall.exe",
     "author": {
@@ -42,7 +42,7 @@
         "https://instagram.com/chaitanyapolimera"
       ]
     },
-    "description": "Free standalone Windows wallpaper studio for lossless 4K/8K desktop backgrounds and 4K live video wallpaper loops.",
+    "description": "Free standalone wallpaper engine for Windows and Android: lossless 4K PNGs, direct Pinterest & Wallhaven 4K search, and real-camera live video loops.",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -53,680 +53,731 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
 
   <style>
     :root {
-      --bg: #09090b;
-      --surface: #111114;
-      --surface-2: #18181d;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.14);
-      --text: #fafafa;
-      --muted: #a1a1aa;
-      --dim: #71717a;
-      --accent: #22d3ee;
+      /* Strict 60-30-10 Palette */
+      --bg: #0E0E0E;        /* 60% Dominant Charcoal */
+      --surface: #161616;   /* 30% Secondary Neutral */
+      --border: #262626;    /* 1px Hairline Border */
+      --accent: #FF4500;    /* 10% International Orange */
+      --ink: #F4F3EF;       /* Crisp Off-White */
+      --muted: #8E8E93;     /* Neutral Slate */
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; background: var(--bg); color: var(--ink); }
 
     body {
-      background:
-        radial-gradient(ellipse 75% 45% at 50% -10%, rgba(34, 211, 238, 0.09), transparent 70%),
-        var(--bg);
-      color: var(--text);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
       -webkit-font-smoothing: antialiased;
-      line-height: 1.6;
+      overflow-x: hidden;
     }
 
-    a { color: inherit; }
+    a { color: inherit; text-decoration: none; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .display { font-family: 'Syne', sans-serif; letter-spacing: -0.04em; line-height: 0.96; }
 
     .wrap {
-      max-width: 1040px;
+      max-width: 1240px;
       margin: 0 auto;
-      padding: 0 24px;
+      padding: 0 28px;
     }
 
-    /* Nav */
-    nav {
+    /* Top Editorial Bar */
+    .topbar {
       border-bottom: 1px solid var(--border);
-      background: rgba(9, 9, 11, 0.82);
-      backdrop-filter: blur(14px);
+      background: var(--bg);
       position: sticky;
       top: 0;
-      z-index: 40;
+      z-index: 50;
     }
-    .nav-inner {
-      height: 62px;
+    .topbar-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      height: 64px;
+      gap: 20px;
     }
-    .logo {
-      display: inline-flex;
+    .brand {
+      display: flex;
       align-items: center;
-      gap: 10px;
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 0.95rem;
-      letter-spacing: -0.01em;
+      gap: 12px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.03em;
     }
-    .logo img {
+    .brand img {
       width: 24px;
       height: 24px;
-      border-radius: 5px;
+      object-fit: cover;
+      border: 1px solid var(--border);
     }
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 20px;
-      font-size: 0.86rem;
+      gap: 24px;
+      font-size: 0.85rem;
       color: var(--muted);
     }
-    .nav-links a {
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: color 0.15s;
-    }
-    .nav-links a:hover { color: var(--text); }
-    .nav-dl {
-      background: var(--text);
-      color: var(--bg) !important;
-      font-weight: 600;
-      padding: 6px 14px;
-      border-radius: 6px;
-      font-size: 0.82rem;
-    }
-    .nav-dl:hover { opacity: 0.9; }
-    @media (max-width: 680px) {
-      .hide-mobile { display: none !important; }
-    }
-
-    /* Hero */
-    .hero {
-      padding: 68px 0 44px;
-    }
-    .version-line {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
+    .nav-links a { transition: color 0.25s var(--ease); }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-cta {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.77rem;
-      color: var(--muted);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      padding: 4px 12px;
-      border-radius: 999px;
-      margin-bottom: 22px;
-    }
-    .version-line span {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 8px 14px;
       background: var(--accent);
+      color: #0E0E0E !important;
+      transition: transform 0.28s var(--ease), background 0.28s var(--ease);
     }
-    h1 {
-      font-size: clamp(2.1rem, 4.5vw, 3.35rem);
-      font-weight: 700;
-      letter-spacing: -0.035em;
-      line-height: 1.08;
-      max-width: 740px;
-      margin-bottom: 18px;
+    .nav-cta:hover { transform: translateY(-2px); background: #FF5A1F; }
+
+    /* Asymmetric Hero */
+    .hero {
+      padding: 72px 0 64px;
+      border-bottom: 1px solid var(--border);
     }
-    .lead {
-      font-size: 1.125rem;
-      color: var(--muted);
-      max-width: 600px;
-      margin-bottom: 28px;
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 48px;
+      align-items: end;
     }
-    .actions {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .btn-main {
+    .kicker {
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      background: var(--text);
-      color: var(--bg);
-      font-weight: 600;
-      font-size: 0.925rem;
-      padding: 12px 22px;
-      border-radius: 8px;
-      text-decoration: none;
-      transition: transform 0.15s, opacity 0.15s;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 24px;
     }
-    .btn-main:hover {
-      opacity: 0.92;
-      transform: translateY(-1px);
+    .kicker-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--accent);
+      display: inline-block;
     }
-    .btn-ghost {
+    .hero h1 {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: clamp(2.8rem, 6.2vw, 5.2rem);
+      letter-spacing: -0.045em;
+      line-height: 0.94;
+      margin-bottom: 28px;
+    }
+    .hero h1 .accent { color: var(--accent); }
+    .hero-copy {
+      font-size: 1.08rem;
+      color: var(--muted);
+      max-width: 540px;
+      margin-bottom: 34px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border-strong);
-      font-weight: 500;
+      gap: 10px;
+      padding: 15px 24px;
       font-size: 0.9rem;
-      padding: 12px 18px;
-      border-radius: 8px;
-      text-decoration: none;
-      transition: border-color 0.15s, background 0.15s;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      transition: transform 0.3s var(--ease), border-color 0.3s var(--ease), background 0.3s var(--ease);
     }
-    .btn-ghost:hover {
-      background: var(--surface-2);
-      border-color: rgba(255, 255, 255, 0.25);
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0E0E0E;
     }
-    .subnote {
-      font-size: 0.8rem;
-      color: var(--dim);
-      font-family: 'JetBrains Mono', monospace;
+    .btn-primary:hover { background: #FF5A1F; border-color: #FF5A1F; }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
     }
-
-    /* Interactive App Mockup */
-    .mockup-wrap {
-      margin: 44px 0 64px;
-      border: 1px solid var(--border-strong);
-      border-radius: 12px;
-      background: #0c0c10;
-      overflow: hidden;
-      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65);
-    }
-    .mockup-bar {
-      height: 38px;
-      background: #121216;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 14px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      color: var(--dim);
-    }
-    .mockup-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .btn-secondary:hover { border-color: var(--ink); }
+    .btn-ghost {
+      background: transparent;
       color: var(--muted);
     }
-    .mockup-title img { width: 14px; height: 14px; }
-    .mockup-tabs {
+    .btn-ghost:hover { color: var(--ink); border-color: var(--muted); }
+
+    /* Right Hero Spec Ledger */
+    .spec-ledger {
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .spec-row {
       display: flex;
-      gap: 6px;
-      padding: 12px 16px 0;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 16px 20px;
       border-bottom: 1px solid var(--border);
-      background: #0e0e12;
+      gap: 16px;
     }
-    .m-tab {
-      background: transparent;
-      border: none;
-      color: var(--dim);
-      font-family: 'Inter', sans-serif;
-      font-size: 0.8rem;
-      font-weight: 500;
-      padding: 8px 12px;
-      cursor: pointer;
-      border-bottom: 2px solid transparent;
-      transition: color 0.15s;
+    .spec-row:last-child { border-bottom: none; }
+    .spec-k {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
     }
-    .m-tab.active {
-      color: var(--text);
-      border-bottom-color: var(--accent);
+    .spec-v {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84rem;
+      color: var(--ink);
+      text-align: right;
     }
-    .mockup-body {
-      padding: 16px;
+    .spec-v.hot { color: var(--accent); }
+
+    /* Interactive Stage Section */
+    .stage-section {
+      padding: 64px 0;
+      border-bottom: 1px solid var(--border);
     }
-    .mockup-search {
+    .stage-head {
       display: flex;
-      gap: 8px;
-      margin-bottom: 14px;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      margin-bottom: 24px;
       flex-wrap: wrap;
     }
-    .mockup-input {
-      flex: 1;
-      min-width: 220px;
-      background: #141419;
+    .stage-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.7rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .stage-tabs {
+      display: flex;
+      flex-wrap: wrap;
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px 12px;
+      background: var(--surface);
+    }
+    .stage-tab {
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--border);
+      color: var(--muted);
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.76rem;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: background 0.25s var(--ease), color 0.25s var(--ease);
+    }
+    .stage-tab:last-child { border-right: none; }
+    .stage-tab:hover { color: var(--ink); }
+    .stage-tab.active {
+      background: var(--accent);
+      color: #0E0E0E;
+      font-weight: 600;
+    }
+    .stage-frame {
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .stage-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
       color: var(--muted);
     }
-    .mockup-pill {
-      background: #18181f;
+    .stage-body {
+      padding: 22px;
+    }
+    .stage-query {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px 12px;
+      background: var(--bg);
+      padding: 12px 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .stage-badge {
+      color: var(--accent);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+    }
+    .stage-wallpapers {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr;
+      gap: 14px;
+    }
+    .w-card {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      transition: border-color 0.28s var(--ease), transform 0.28s var(--ease);
+    }
+    .w-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    .w-thumb {
+      height: 170px;
+      position: relative;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+    .w-thumb svg { width: 100%; height: 100%; display: block; }
+    .w-res {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: #0E0E0E;
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--ink);
+    }
+    .w-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .w-act {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    /* Editorial Split Architecture (No 3-col icon grid) */
+    .split-section {
+      padding: 80px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .split-grid {
+      display: grid;
+      grid-template-columns: 0.9fr 1.3fr;
+      gap: 56px;
+      align-items: start;
+    }
+    .sticky-col {
+      position: sticky;
+      top: 92px;
+    }
+    .section-index {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--accent);
+      margin-bottom: 14px;
+      display: block;
+    }
+    .sticky-col h2 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 0.98;
+      margin-bottom: 18px;
+    }
+    .sticky-col p {
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 380px;
+    }
+    .feature-list {
+      border-top: 1px solid var(--border);
+    }
+    .feature-item {
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      gap: 20px;
+      padding: 28px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .feature-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--accent);
+      padding-top: 4px;
+    }
+    .feature-item h3 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.28rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+    }
+    .feature-item p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    /* Uneven Platform Breakdown */
+    .platforms {
+      padding: 72px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .platform-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 24px;
+    }
+    .platform-box {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .platform-tag {
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.74rem;
       color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
     }
-    .mockup-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
+    .platform-box h3 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 12px;
+    }
+    .platform-box ul {
+      list-style: none;
+      border-top: 1px solid var(--border);
+      margin-top: 16px;
+    }
+    .platform-box li {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
       gap: 12px;
     }
-    @media (max-width: 720px) {
-      .mockup-grid { grid-template-columns: 1fr; }
-    }
-    .m-card {
-      background: #131318;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      overflow: hidden;
-      transition: border-color 0.15s;
-    }
-    .m-card:hover { border-color: rgba(34, 211, 238, 0.4); }
-    .m-thumb {
-      height: 126px;
-      position: relative;
-      overflow: hidden;
-      display: flex;
-      align-items: flex-end;
-      padding: 10px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.68rem;
-      color: rgba(255,255,255,0.9);
-    }
-    .m-thumb svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .m-thumb span {
-      position: relative;
-      z-index: 2;
-      background: rgba(9, 9, 11, 0.72);
-      padding: 2px 7px;
-      border-radius: 4px;
-      border: 1px solid rgba(255,255,255,0.1);
-    }
-    .m-meta {
-      padding: 10px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.78rem;
-    }
-    .m-meta span { color: var(--muted); }
-    .m-btn {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.68rem;
-      background: rgba(34, 211, 238, 0.12);
-      color: var(--accent);
-      border: 1px solid rgba(34, 211, 238, 0.25);
-      padding: 3px 8px;
-      border-radius: 4px;
-    }
-
-    /* Quick Steps */
-    .steps-strip {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
-      margin-bottom: 48px;
-    }
-    @media (max-width: 720px) {
-      .steps-strip { grid-template-columns: 1fr; }
-    }
-    .step-item {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 18px 20px;
-    }
-    .step-num {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      color: var(--accent);
-      margin-bottom: 6px;
-    }
-    .step-item h3 {
-      font-size: 0.95rem;
+    .platform-box li strong {
+      color: var(--ink);
       font-weight: 600;
-      margin-bottom: 4px;
-    }
-    .step-item p {
-      font-size: 0.86rem;
-      color: var(--muted);
     }
 
-    /* Sections */
-    .section {
-      padding: 46px 0;
-      border-top: 1px solid var(--border);
-    }
-    .section-head {
-      margin-bottom: 24px;
-    }
-    .section-head h2 {
-      font-size: 1.45rem;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      margin-bottom: 6px;
-    }
-    .section-head p {
-      color: var(--muted);
-      font-size: 0.95rem;
-    }
-
-    .two-col {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 18px;
-    }
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 22px;
-    }
-    .panel h3 {
-      font-size: 1rem;
-      font-weight: 600;
-      margin-bottom: 8px;
-    }
-    .panel p, .panel li {
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-    .panel ul {
-      list-style: none;
-      margin-top: 10px;
-      display: grid;
-      gap: 8px;
-    }
-    .panel li::before {
-      content: "→ ";
-      color: var(--accent);
-      font-family: 'JetBrains Mono', monospace;
-    }
-    code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.82em;
-      background: var(--surface-2);
-      padding: 2px 6px;
-      border-radius: 4px;
-      color: var(--text);
-    }
-
-    .sources {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 14px;
-    }
-    .source-tag {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.76rem;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 6px 12px;
-      border-radius: 6px;
-    }
-
+    /* Footer */
     footer {
-      border-top: 1px solid var(--border);
-      padding: 28px 0 42px;
+      padding: 36px 0 48px;
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      font-size: 0.84rem;
-      color: var(--dim);
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
     }
     .footer-links {
       display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 18px;
+      gap: 22px;
     }
-    footer a {
-      color: var(--muted);
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: color 0.15s;
+    .footer-links a:hover { color: var(--accent); }
+
+    /* Purposeful Scroll Reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.65s var(--ease), transform 0.65s var(--ease);
     }
-    footer a:hover { color: var(--text); }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 920px) {
+      .hero-grid, .split-grid, .platform-grid, .stage-wallpapers {
+        grid-template-columns: 1fr;
+      }
+      .sticky-col { position: static; }
+      .nav-links a:not(.nav-cta) { display: none; }
+    }
   </style>
 </head>
 <body>
-  <nav>
-    <div class="wrap nav-inner">
-      <a class="logo" href="#">
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#">
         <img src="assets/apexwall.png" alt="ApexWall" />
-        ApexWall
+        <span>APEXWALL</span>
       </a>
-      <div class="nav-links">
-        <a class="hide-mobile" href="#features">How it works</a>
-        <a class="hide-mobile" href="#sources">Sources</a>
-        <a href="https://github.com/404vibefound/ApexWall" target="_blank" rel="noopener">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-          GitHub
-        </a>
-        <a class="hide-mobile" href="https://instagram.com/chaitanyapolimera" target="_blank" rel="noopener">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
-          @chaitanyapolimera
-        </a>
-        <a class="nav-dl" href="https://github.com/404vibefound/ApexWall/releases/latest/download/ApexWall.exe" download="ApexWall.exe">Windows .exe</a>
-        <a class="nav-dl" style="background:transparent;color:var(--accent)!important;border:1px solid rgba(34,211,238,0.35);" href="https://github.com/404vibefound/ApexWall/releases/latest/download/ApexWall-Android.apk" download="ApexWall-Android.apk">Android .apk</a>
-      </div>
+      <nav class="nav-links">
+        <a href="#preview">Preview</a>
+        <a href="#architecture">Engine</a>
+        <a href="#platforms">Downloads</a>
+        <a href="https://github.com/404vibefound/ApexWall" target="_blank" rel="noopener">GitHub</a>
+        <a class="nav-cta" href="https://github.com/404vibefound/ApexWall/releases/latest/download/ApexWall-Android.apk" download="ApexWall-Android.apk">GET APK</a>
+      </nav>
     </div>
-  </nav>
+  </header>
 
   <main class="wrap">
+    <!-- Asymmetric Hero -->
     <section class="hero">
-      <div class="version-line">
-        <span></span>
-        v2.0.6 · Windows 10 &amp; 11 (.exe) · Android 8+ (.apk · Liquid Glass)
-      </div>
-      <h1>4K &amp; live wallpapers for Windows &amp; Android, without the compression blur.</h1>
-      <p class="lead">
-        ApexWall detects your exact display resolution — landscape 4K/8K for Windows desktops and vertical portrait 4K for Android phones — and applies uncompressed PNGs or 4K MP4 loops.
-      </p>
-      <div class="actions">
-        <a class="btn-main" href="https://github.com/404vibefound/ApexWall/releases/latest/download/ApexWall.exe" download="ApexWall.exe">
-          Download Windows .exe (73 MB)
-        </a>
-        <a class="btn-main" style="background:var(--accent);color:var(--bg);" href="https://github.com/404vibefound/ApexWall/releases/latest/download/ApexWall-Android.apk" download="ApexWall-Android.apk">
-          Download Android .apk (v2.0.6)
-        </a>
-        <a class="btn-ghost" href="https://github.com/404vibefound/ApexWall" target="_blank" rel="noopener">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-          Source Code
-        </a>
-        <a class="btn-ghost" href="https://instagram.com/chaitanyapolimera" target="_blank" rel="noopener">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
-          @chaitanyapolimera
-        </a>
-      </div>
-      <p class="subnote">Windows: click More info → Run anyway on SmartScreen. Android: signed release APK with iOS Liquid Glass UI &amp; strict 4K sharpness filter.</p>
-
-      <!-- Interactive Preview Mockup -->
-      <div class="mockup-wrap">
-        <div class="mockup-bar">
-          <div class="mockup-title">
-            <img src="assets/apexwall.png" alt="" />
-            ApexWall — Engine v2.0.1
+      <div class="hero-grid">
+        <div>
+          <div class="kicker">
+            <span class="kicker-dot"></span>
+            <span>WIN v2.0.1 · ANDROID v2.3.1 · ZERO BLUR</span>
           </div>
-          <div>Auto Fit: 1920×1200 (16:10) · Clear TB</div>
+          <h1>RAW 4K WALLPAPERS.<br /><span class="accent">ZERO COMPRESSION.</span></h1>
+          <p class="hero-copy">
+            Windows and Android re-compress your wallpapers into muddy JPEGs. ApexWall pulls original 4K/8K files directly from Wallhaven, Pinterest, WallpapersCraft, and 4KWallpapers—then applies lossless PNGs or 1080p/4K video loops cut to your exact screen.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/404vibefound/ApexWall/releases/latest/download/ApexWall.exe" download="ApexWall.exe">
+              Download Windows .exe
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/404vibefound/ApexWall/releases/latest/download/ApexWall-Android.apk" download="ApexWall-Android.apk">
+              Download Android .apk
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/404vibefound/ApexWall" target="_blank" rel="noopener">
+              Source Code
+            </a>
+          </div>
         </div>
-        <div class="mockup-tabs">
-          <button class="m-tab active" onclick="switchTab('discover', this)">Web Discover</button>
-          <button class="m-tab" onclick="switchTab('live', this)">Live Wallpapers</button>
-          <button class="m-tab" onclick="switchTab('android', this)">Android Portrait 4K</button>
-          <button class="m-tab" onclick="switchTab('url', this)">URL Extractor</button>
+
+        <aside class="spec-ledger">
+          <div class="spec-row">
+            <span class="spec-k">Desktop Build</span>
+            <span class="spec-v">Windows 10 / 11 (.exe)</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-k">Mobile Build</span>
+            <span class="spec-v hot">Android 8.0+ (v2.3.1 .apk)</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-k">Static Pipeline</span>
+            <span class="spec-v">Uncompressed PNG · Quality 100</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-k">Live Pipeline</span>
+            <span class="spec-v">Real-Camera MP4 Loops</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-k">Direct Search</span>
+            <span class="spec-v">Pinterest + Wallhaven + 4K Archives</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-k">Creator</span>
+            <span class="spec-v"><a href="https://instagram.com/chaitanyapolimera" target="_blank" rel="noopener">@chaitanyapolimera</a></span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Interactive Preview Stage -->
+    <section class="stage-section reveal" id="preview">
+      <div class="stage-head">
+        <h2 class="stage-title">INTERFACE &amp; OUTPUT</h2>
+        <div class="stage-tabs">
+          <button class="stage-tab active" onclick="switchTab('windows', this)">WINDOWS DESKTOP</button>
+          <button class="stage-tab" onclick="switchTab('android', this)">ANDROID PORTRAIT</button>
+          <button class="stage-tab" onclick="switchTab('live', this)">LIVE MP4 LOOPS</button>
+          <button class="stage-tab" onclick="switchTab('url', this)">URL EXTRACTOR</button>
         </div>
-        <div class="mockup-body" id="mockup-content"></div>
       </div>
 
-      <div class="steps-strip">
-        <div class="step-item">
-          <div class="step-num">01 / RUN</div>
-          <h3>Zero-setup portable EXE</h3>
-          <p>Download and double-click. No Python runtime, pip installs, or background bloatware.</p>
+      <div class="stage-frame">
+        <div class="stage-bar">
+          <span>APEXWALL // ENGINE</span>
+          <span class="mono" id="stage-status">DISPLAY: AUTO-DETECTED · LOSSLESS PNG</span>
         </div>
-        <div class="step-item">
-          <div class="step-num">02 / PICK</div>
-          <h3>Landscape-only 4K &amp; MP4</h3>
-          <p>Auto-detects your monitor resolution and filters out portrait, square, and watermarked assets.</p>
+        <div class="stage-body" id="stage-content"></div>
+      </div>
+    </section>
+
+    <!-- Asymmetric Split Architecture -->
+    <section class="split-section reveal" id="architecture">
+      <div class="split-grid">
+        <div class="sticky-col">
+          <span class="section-index">01 / ARCHITECTURE</span>
+          <h2>BUILT FOR PEOPLE WHO CARE ABOUT PIXELS.</h2>
+          <p>No bloated ad networks, no watermarked stock thumbnails, and no silent JPEG downscaling by the OS.</p>
         </div>
-        <div class="step-item">
-          <div class="step-num">03 / APPLY</div>
-          <h3>Pixel-perfect desktop</h3>
-          <p>Saves uncompressed PNGs at native DPI or embeds 4K video loops directly behind your icons.</p>
+
+        <div class="feature-list">
+          <div class="feature-item">
+            <div class="feature-num">01</div>
+            <div>
+              <h3>Lossless PNG Pipeline</h3>
+              <p>Sets Windows <code>JPEGImportQuality=100</code> and writes uncompressed PNGs directly to disk. On Android, center-crops to your physical panel pixels at 100% PNG quality.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">02</div>
+            <div>
+              <h3>Direct Pinterest &amp; 4K Search</h3>
+              <p>Queries Pinterest's live search API, Wallhaven, WallpapersCraft, 4KWallpapers, and HDQWalls in parallel—filtering out low-res uploads, watermarks, and wrong aspect ratios.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">03</div>
+            <div>
+              <h3>Real-Camera Live Loops</h3>
+              <p>Streams crisp 1080p/4K MP4 loops from real footage and dark ambient archives—no blurry AI-generated loops—with instant Home &amp; Lock wallpaper deployment.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">04</div>
+            <div>
+              <h3>Daily Auto-Refresh &amp; Background Updates</h3>
+              <p>Automatically pulls fresh daily trending themes every 24 hours and downloads new app releases cleanly in the background without browser redirects.</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="section" id="features">
-      <div class="section-head">
-        <h2>Why not just right-click → Set as background?</h2>
-        <p>Windows quietly degrades desktop wallpapers behind the scenes. ApexWall bypasses those limits.</p>
-      </div>
-      <div class="two-col">
-        <div class="panel">
-          <h3>Lossless Windows Pipeline</h3>
-          <ul>
-            <li>Sets <code>JPEGImportQuality=100</code> in the Windows registry</li>
-            <li>Saves images as uncompressed PNGs (<code>compress_level=0</code>)</li>
-            <li>Center-crops &amp; Lanczos-fits to your physical DPI resolution</li>
-            <li>Clears stale <code>TranscodedWallpaper</code> cache before applying</li>
-          </ul>
+    <!-- Uneven Platform Split -->
+    <section class="platforms reveal" id="platforms">
+      <div class="platform-grid">
+        <div class="platform-box">
+          <div>
+            <div class="platform-tag">DESKTOP // PORTABLE EXE</div>
+            <h3>ApexWall for Windows</h3>
+            <p style="color:var(--muted);font-size:0.95rem;">Runs standalone on Windows 10 and 11. Auto-detects 16:9, 16:10, and ultrawide monitors, clears the taskbar, and sets 4K static or live video wallpapers.</p>
+            <ul>
+              <li><span>Format</span><strong>Uncompressed PNG / 4K MP4</strong></li>
+              <li><span>Taskbar</span><strong>Clear Transparent Mode</strong></li>
+              <li><span>Installer</span><strong>Portable .exe (No Python)</strong></li>
+            </ul>
+          </div>
+          <div>
+            <a class="btn btn-primary" href="https://github.com/404vibefound/ApexWall/releases/latest/download/ApexWall.exe" download="ApexWall.exe">
+              Download ApexWall.exe
+            </a>
+          </div>
         </div>
-        <div class="panel">
-          <h3>Built-In Live Loops &amp; Browser</h3>
-          <ul>
-            <li>Hover any live card to preview animated frames in-place</li>
-            <li>Plays 4K MP4 loops behind desktop icons via Windows <code>WorkerW</code></li>
-            <li>Or hands off directly to <code>livelycu.exe</code> if Lively is installed</li>
-            <li>Respects running TranslucentTB setups without conflict</li>
-          </ul>
-        </div>
-      </div>
-    </section>
 
-    <section class="section" id="sources">
-      <div class="section-head">
-        <h2>Supported Wallpaper Archives</h2>
-        <p>Strictly filtered to landscape aspect ratios — no mobile portraits or square crops cluttering your feed.</p>
-      </div>
-      <div class="sources">
-        <span class="source-tag">Wallhaven</span>
-        <span class="source-tag">Alpha Coders</span>
-        <span class="source-tag">4KWallpapers</span>
-        <span class="source-tag">HDQWalls</span>
-        <span class="source-tag">UHDpaper</span>
-        <span class="source-tag">WallpapersDen</span>
-        <span class="source-tag">ArtStation</span>
-        <span class="source-tag">Unsplash</span>
-        <span class="source-tag">Pexels 4K</span>
-        <span class="source-tag">Pinterest Wide</span>
-        <span class="source-tag">MotionBGs</span>
-        <span class="source-tag">Pixabay 4K</span>
-        <span class="source-tag">Mixkit</span>
-        <span class="source-tag">Coverr</span>
-      </div>
-    </section>
-
-    <section class="section" id="faq">
-      <div class="section-head">
-        <h2>Questions</h2>
-      </div>
-      <div class="two-col">
-        <div class="panel">
-          <h3>Why does Windows show SmartScreen on first launch?</h3>
-          <p><code>ApexWall.exe</code> is a standalone open-source build without a paid EV signing certificate. Click <strong>More info → Run anyway</strong> once and Windows remembers your choice.</p>
-        </div>
-        <div class="panel">
-          <h3>Where are my downloaded wallpapers stored?</h3>
-          <p>Everything is saved locally under <code>%APPDATA%\ApexWall\</code> with one-click re-apply and delete in the History Gallery.</p>
+        <div class="platform-box">
+          <div>
+            <div class="platform-tag">MOBILE // v2.3.1 SIGNED APK</div>
+            <h3>ApexWall for Android</h3>
+            <p style="color:var(--muted);font-size:0.95rem;">Native Kotlin + Compose app with an iOS-inspired Liquid Glass interface, direct Pinterest 4K search, and standalone background updates.</p>
+            <ul>
+              <li><span>Aspect Filter</span><strong>Strict Vertical 9:16 / 20:9</strong></li>
+              <li><span>Targets</span><strong>Home, Lock, or Both</strong></li>
+              <li><span>Min OS</span><strong>Android 8.0+ (API 26+)</strong></li>
+            </ul>
+          </div>
+          <div>
+            <a class="btn btn-secondary" href="https://github.com/404vibefound/ApexWall/releases/latest/download/ApexWall-Android.apk" download="ApexWall-Android.apk">
+              Download ApexWall-Android.apk
+            </a>
+          </div>
         </div>
       </div>
     </section>
 
     <footer>
-      <div>Built by <a href="https://instagram.com/chaitanyapolimera" target="_blank" rel="noopener">@chaitanyapolimera</a> · ApexWall v2.0.6</div>
+      <div>BUILT BY <a href="https://instagram.com/chaitanyapolimera" target="_blank" rel="noopener" style="color:var(--ink);">@chaitanyapolimera</a></div>
       <div class="footer-links">
-        <a href="https://github.com/404vibefound/ApexWall" target="_blank" rel="noopener">GitHub Repo</a>
-        <a href="https://github.com/404vibefound/ApexWall/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://instagram.com/chaitanyapolimera" target="_blank" rel="noopener">Instagram</a>
+        <a href="https://github.com/404vibefound/ApexWall" target="_blank" rel="noopener">GITHUB</a>
+        <a href="https://github.com/404vibefound/ApexWall/releases" target="_blank" rel="noopener">RELEASES</a>
+        <a href="https://instagram.com/chaitanyapolimera" target="_blank" rel="noopener">INSTAGRAM</a>
       </div>
     </footer>
   </main>
 
   <script>
     const ART = {
-      alpine: `<svg viewBox="0 0 320 140" preserveAspectRatio="none"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#081226"/><stop offset="55%" stop-color="#0e7490"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="320" height="140" fill="url(#g1)"/><circle cx="250" cy="34" r="18" fill="#67e8f9" opacity="0.22"/><path d="M0 112 L58 64 L112 96 L186 44 L252 90 L320 58 L320 140 L0 140 Z" fill="#090d1a" opacity="0.88"/><path d="M0 124 L90 88 L175 114 L260 78 L320 106 L320 140 L0 140 Z" fill="#05070e"/></svg>`,
-      tokyo: `<svg viewBox="0 0 320 140" preserveAspectRatio="none"><defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#11091d"/><stop offset="60%" stop-color="#831843"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs><rect width="320" height="140" fill="url(#g2)"/><rect x="28" y="42" width="28" height="98" fill="#090910"/><rect x="64" y="24" width="38" height="116" fill="#0c0a14"/><rect x="114" y="52" width="30" height="88" fill="#090910"/><rect x="156" y="18" width="44" height="122" fill="#0c0a14"/><rect x="212" y="38" width="34" height="102" fill="#090910"/><rect x="256" y="48" width="36" height="92" fill="#0c0a14"/><rect x="74" y="36" width="18" height="3" fill="#22d3ee"/><rect x="168" y="30" width="20" height="3" fill="#f43f5e"/><rect x="168" y="40" width="14" height="3" fill="#22d3ee"/></svg>`,
-      orbit: `<svg viewBox="0 0 320 140" preserveAspectRatio="none"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#050814"/><stop offset="65%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#0f766e"/></linearGradient></defs><rect width="320" height="140" fill="url(#g3)"/><circle cx="190" cy="72" r="46" fill="#0f172a"/><circle cx="190" cy="72" r="46" fill="none" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="2"/><ellipse cx="190" cy="74" rx="92" ry="16" transform="rotate(-14 190 74)" fill="none" stroke="#22d3ee" stroke-opacity="0.55" stroke-width="2"/></svg>`
+      a: `<svg viewBox="0 0 400 200" preserveAspectRatio="none"><rect width="400" height="200" fill="#111"/><path d="M0 155 L85 95 L165 135 L260 60 L340 120 L400 85 L400 200 L0 200 Z" fill="#1C1C1C"/><path d="M0 175 L120 125 L220 160 L320 110 L400 145 L400 200 L0 200 Z" fill="#0B0B0B"/><circle cx="310" cy="48" r="14" fill="#FF4500"/></svg>`,
+      b: `<svg viewBox="0 0 400 200" preserveAspectRatio="none"><rect width="400" height="200" fill="#121212"/><rect x="36" y="40" width="38" height="160" fill="#1D1D1D"/><rect x="90" y="20" width="52" height="180" fill="#181818"/><rect x="158" y="65" width="44" height="135" fill="#1E1E1E"/><rect x="218" y="32" width="60" height="168" fill="#161616"/><rect x="296" y="52" width="48" height="148" fill="#1D1D1D"/><rect x="104" y="38" width="22" height="3" fill="#FF4500"/><rect x="234" y="50" width="26" height="3" fill="#F4F3EF"/></svg>`,
+      c: `<svg viewBox="0 0 400 200" preserveAspectRatio="none"><rect width="400" height="200" fill="#0E0E0E"/><circle cx="200" cy="100" r="56" fill="#181818" stroke="#2D2D2D" stroke-width="2"/><ellipse cx="200" cy="100" rx="125" ry="22" transform="rotate(-16 200 100)" fill="none" stroke="#FF4500" stroke-width="2"/></svg>`
     };
 
-    const TABS = {
-      discover: `
-        <div class="mockup-search">
-          <div class="mockup-input">Paste URL or search 4K wallpapers across 10+ archives...</div>
-          <div class="mockup-pill">Auto Fit (1920×1200)</div>
-        </div>
-        <div class="mockup-grid">
-          <div class="m-card"><div class="m-thumb">${ART.alpine}<span>3840×2160 · PNG</span></div><div class="m-meta"><span>Alpine Dusk</span><div class="m-btn">Apply</div></div></div>
-          <div class="m-card"><div class="m-thumb">${ART.tokyo}<span>3840×2400 · PNG</span></div><div class="m-meta"><span>Tokyo Rain</span><div class="m-btn">Apply</div></div></div>
-          <div class="m-card"><div class="m-thumb">${ART.orbit}<span>2560×1600 · PNG</span></div><div class="m-meta"><span>Orbital Horizon</span><div class="m-btn">Apply</div></div></div>
-        </div>`,
-      live: `
-        <div class="mockup-search">
-          <div class="mockup-input">Search watermark-free 4K MP4 loops (MotionBGs, Pexels, Mixkit)...</div>
-          <div class="mockup-pill">Hover to Preview</div>
-        </div>
-        <div class="mockup-grid">
-          <div class="m-card"><div class="m-thumb">${ART.tokyo}<span>4K MP4 · 60fps</span></div><div class="m-meta"><span>Night Drift</span><div class="m-btn">Deploy 4K</div></div></div>
-          <div class="m-card"><div class="m-thumb">${ART.alpine}<span>4K MP4 · Loop</span></div><div class="m-meta"><span>Aurora Flow</span><div class="m-btn">Deploy 4K</div></div></div>
-          <div class="m-card"><div class="m-thumb">${ART.orbit}<span>1080p MP4 · Loop</span></div><div class="m-meta"><span>Deep Orbit</span><div class="m-btn">Deploy 4K</div></div></div>
-        </div>`,
-      android: `
-        <div class="mockup-search">
-          <div class="mockup-input">iOS Liquid Glass UI · Zero-Watermark Crisp 4K &amp; AMOLED (Home / Lock / Both)...</div>
-          <div class="mockup-pill">Android 4K · Signed APK</div>
-        </div>
-        <div class="mockup-grid">
-          <div class="m-card"><div class="m-thumb">${ART.alpine}<span>1440×3120 · AMOLED</span></div><div class="m-meta"><span>Midnight Ridge</span><div class="m-btn">Home &amp; Lock</div></div></div>
-          <div class="m-card"><div class="m-thumb">${ART.tokyo}<span>2160×3840 · PNG</span></div><div class="m-meta"><span>Neon Alley 9:16</span><div class="m-btn">Home &amp; Lock</div></div></div>
-          <div class="m-card"><div class="m-thumb">${ART.orbit}<span>4K MP4 · Vertical</span></div><div class="m-meta"><span>Lilac Drift Live</span><div class="m-btn">Set Live</div></div></div>
-        </div>`,
-      url: `
-        <div class="mockup-search">
-          <div class="mockup-input">https://www.artstation.com/artwork/ZaVVlx</div>
-          <div class="mockup-pill">3840×3840 → Lossless PNG</div>
-        </div>
-        <div class="mockup-grid">
-          <div class="m-card"><div class="m-thumb" style="background:#101016;"><span>1. Strip resize params</span></div><div class="m-meta"><span>?w= &amp; _thumb removed</span><div class="m-btn">Auto</div></div></div>
-          <div class="m-card"><div class="m-thumb" style="background:#101016;"><span>2. Bypass CDN 403</span></div><div class="m-meta"><span>Chrome TLS client</span><div class="m-btn">Auto</div></div></div>
-          <div class="m-card"><div class="m-thumb" style="background:#101016;"><span>3. Native DPI fit</span></div><div class="m-meta"><span>Uncompressed PNG</span><div class="m-btn">Applied</div></div></div>
-        </div>`
+    const STAGE = {
+      windows: {
+        status: 'DISPLAY: 3840×2160 (16:9) · LOSSLESS PNG · CLEAR TASKBAR',
+        html: `
+          <div class="stage-query"><span>Search Wallhaven, Unsplash, 4KWallpapers, Alpha Coders...</span><span class="stage-badge">Desktop 4K/8K</span></div>
+          <div class="stage-wallpapers">
+            <div class="w-card"><div class="w-thumb">${ART.a}<span class="w-res">3840×2160 · PNG</span></div><div class="w-meta"><span>Obsidian Ridge</span><span class="w-act">Apply</span></div></div>
+            <div class="w-card"><div class="w-thumb">${ART.b}<span class="w-res">3840×2400 · PNG</span></div><div class="w-meta"><span>Monolith Grid</span><span class="w-act">Apply</span></div></div>
+            <div class="w-card"><div class="w-thumb">${ART.c}<span class="w-res">5120×2880 · PNG</span></div><div class="w-meta"><span>Solar Orbit</span><span class="w-act">Apply</span></div></div>
+          </div>`
+      },
+      android: {
+        status: 'DISPLAY: 1080×2400 (20:9) · PINTEREST + WALLHAVEN 4K',
+        html: `
+          <div class="stage-query"><span>Direct Pinterest BaseSearchResource + Wallhaven Portrait (>=1440×2560)...</span><span class="stage-badge">Android v2.3.1</span></div>
+          <div class="stage-wallpapers">
+            <div class="w-card"><div class="w-thumb">${ART.b}<span class="w-res">2304×4096 · PIN 4K</span></div><div class="w-meta"><span>AMOLED Architecture</span><span class="w-act">Home &amp; Lock</span></div></div>
+            <div class="w-card"><div class="w-thumb">${ART.a}<span class="w-res">2160×3840 · PNG</span></div><div class="w-meta"><span>Volcanic Peak</span><span class="w-act">Home &amp; Lock</span></div></div>
+            <div class="w-card"><div class="w-thumb">${ART.c}<span class="w-res">1440×3120 · AMOLED</span></div><div class="w-meta"><span>Eclipse Minimal</span><span class="w-act">Home &amp; Lock</span></div></div>
+          </div>`
+      },
+      live: {
+        status: 'REAL-CAMERA MP4 LOOPS · ZERO AI · STRICT PORTRAIT / LANDSCAPE',
+        html: `
+          <div class="stage-query"><span>16 real-camera Mixkit categories: Night, Rain, Smoke, Space, Ocean...</span><span class="stage-badge">1080p / 4K MP4</span></div>
+          <div class="stage-wallpapers">
+            <div class="w-card"><div class="w-thumb">${ART.b}<span class="w-res">9:16 · 1080P MP4</span></div><div class="w-meta"><span>Midnight Rain</span><span class="w-act">Set Live</span></div></div>
+            <div class="w-card"><div class="w-thumb">${ART.c}<span class="w-res">9:16 · 1080P MP4</span></div><div class="w-meta"><span>Dark Ink Smoke</span><span class="w-act">Set Live</span></div></div>
+            <div class="w-card"><div class="w-thumb">${ART.a}<span class="w-res">4K · 60FPS MP4</span></div><div class="w-meta"><span>Coastal Dusk</span><span class="w-act">Set Live</span></div></div>
+          </div>`
+      },
+      url: {
+        status: 'SMART EXTRACTOR · STRIPS ?w= & ?q= · RESOLVES /originals/',
+        html: `
+          <div class="stage-query"><span>https://www.pinterest.com/pin/... or any image / webpage URL</span><span class="stage-badge">Raw Asset</span></div>
+          <div class="stage-wallpapers">
+            <div class="w-card"><div class="w-thumb">${ART.a}<span class="w-res">ORIGINAL PNG</span></div><div class="w-meta"><span>Bypassed Thumbnail</span><span class="w-act">Extract</span></div></div>
+            <div class="w-card"><div class="w-thumb">${ART.b}<span class="w-res">ORIGINAL JPG</span></div><div class="w-meta"><span>HEAD Verified</span><span class="w-act">Extract</span></div></div>
+            <div class="w-card"><div class="w-thumb">${ART.c}<span class="w-res">100% FIT</span></div><div class="w-meta"><span>Saved to Vault</span><span class="w-act">Apply</span></div></div>
+          </div>`
+      }
     };
+
     function switchTab(key, btn) {
-      document.querySelectorAll('.m-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.stage-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('mockup-content').innerHTML = TABS[key];
+      document.getElementById('stage-status').textContent = STAGE[key].status;
+      document.getElementById('stage-content').innerHTML = STAGE[key].html;
     }
-    document.getElementById('mockup-content').innerHTML = TABS.discover;
+    switchTab('windows', document.querySelector('.stage-tab'));
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          e.target.classList.add('visible');
+          observer.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
   </script>
 </body>
 </html>
