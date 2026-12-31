@@ -88,18 +88,42 @@ def extract_taskbar_color(image_path: Path | str) -> tuple[int, int, int]:
 
 
 def _is_translucent_tb_running() -> bool:
-    """Return True if TranslucentTB.exe is currently running."""
-    import subprocess
-
+    """Fast in-process check (no subprocess) for TranslucentTB.exe."""
     try:
-        out = subprocess.run(
-            ["tasklist", "/FI", "IMAGENAME eq TranslucentTB.exe"],
-            capture_output=True,
-            text=True,
-            timeout=3,
-            creationflags=0x08000000,  # CREATE_NO_WINDOW
-        )
-        return "TranslucentTB.exe" in (out.stdout or "")
+        # TranslucentTB creates a hidden tray/message window class or can be checked via CreateToolhelp32Snapshot
+        TH32CS_SNAPPROCESS = 0x00000002
+
+        class PROCESSENTRY32W(ctypes.Structure):
+            _fields_ = [
+                ("dwSize", wintypes.DWORD),
+                ("cntUsage", wintypes.DWORD),
+                ("th32ProcessID", wintypes.DWORD),
+                ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
+                ("th32ModuleID", wintypes.DWORD),
+                ("cntThreads", wintypes.DWORD),
+                ("th32ParentProcessID", wintypes.DWORD),
+                ("pcPriClassBase", ctypes.c_long),
+                ("dwFlags", wintypes.DWORD),
+                ("szExeFile", wintypes.WCHAR * 260),
+            ]
+
+        kernel32 = ctypes.windll.kernel32
+        snap = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+        if snap == -1:
+            return False
+        try:
+            pe = PROCESSENTRY32W()
+            pe.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+            if not kernel32.Process32FirstW(snap, ctypes.byref(pe)):
+                return False
+            while True:
+                if pe.szExeFile.lower() == "translucenttb.exe":
+                    return True
+                if not kernel32.Process32NextW(snap, ctypes.byref(pe)):
+                    break
+            return False
+        finally:
+            kernel32.CloseHandle(snap)
     except Exception:
         return False
 

@@ -150,6 +150,7 @@ class ApexWallApp(_BaseCTk):
         self.live_page: int = 1
         self._discover_loading: bool = False
         self._live_loading: bool = False
+        self._live_initialized: bool = False
         self._seen_discover_urls: set[str] = set()
         self._seen_live_urls: set[str] = set()
         self._browser_proc: subprocess.Popen[str] | None = None
@@ -177,9 +178,7 @@ class ApexWallApp(_BaseCTk):
         self._update_hud_telemetry()
 
         self.after(250, lambda: self._run_discover_search(""))
-        self.after(350, lambda: self._run_live_search(""))
-        self.after(400, self._animate_hud_pulse)
-        self.after(700, self._check_infinite_scroll)
+        self.after(600, self._animate_hud_pulse)
         self.after(900, self._init_taskbar_sync)
 
         self.log("INFO", f"{APP_NAME} // ENGINE v2 online. Vault: {WALLPAPERS_DIR}")
@@ -248,44 +247,33 @@ class ApexWallApp(_BaseCTk):
         h = self.bg_canvas.winfo_height()
         if w < 10 or h < 10:
             return
-        # Subtle cyber grid
-        step = 44
+        # Lightweight cyber grid (low item count for fast Tkinter compositing)
+        step = 72
         for x in range(0, w, step):
-            self.bg_canvas.create_line(x, 0, x, h, fill="#101220", width=1, tags="grid")
+            self.bg_canvas.create_line(x, 0, x, h, fill="#0E101C", width=1, tags="grid")
         for y in range(0, h, step):
-            self.bg_canvas.create_line(0, y, w, y, fill="#101220", width=1, tags="grid")
-        # Subtle scanlines every 6px
-        for y in range(0, h, 6):
-            self.bg_canvas.create_line(0, y, w, y, fill="#090A12", width=1, tags="grid")
+            self.bg_canvas.create_line(0, y, w, y, fill="#0E101C", width=1, tags="grid")
 
     def _animate_hud_pulse(self) -> None:
-        self._pulse_step = (self._pulse_step + 1) % 24
-        # Pulse SYSTEM READY dot
+        self._pulse_step = (self._pulse_step + 1) % 2
         if self._busy:
-            dot_color = THEME["accent_cyan"] if self._pulse_step % 4 < 2 else THEME["accent_magenta"]
+            dot_color = THEME["accent_cyan"] if self._pulse_step == 0 else THEME["accent_magenta"]
             self.hud_ready_lbl.configure(text="● PROCESSING", text_color=dot_color)
-        else:
-            dot_color = THEME["success"] if self._pulse_step < 14 else "#00A86B"
-            self.hud_ready_lbl.configure(text="● SYSTEM READY", text_color=dot_color)
-
-        # Subtle pulse on primary CTA when armed
-        if not self._busy and self.current_result is not None:
-            border = THEME["accent_cyan"] if self._pulse_step < 12 else THEME["accent_magenta"]
-            self.apply_btn.configure(border_color=border)
-
-        # Scanner sweep animation on command deck when busy
-        if self._busy:
-            self._scan_pos += 0.045 * self._scan_dir
+            self._scan_pos += 0.06 * self._scan_dir
             if self._scan_pos >= 0.96:
                 self._scan_dir = -1
             elif self._scan_pos <= 0.02:
                 self._scan_dir = 1
             self.scanner_line.place(relx=0.01, rely=self._scan_pos, relwidth=0.98, height=2)
             self.scanner_line.lift()
-        else:
-            self.scanner_line.place_forget()
+            self.after(75, self._animate_hud_pulse)
+            return
 
-        self.after(65, self._animate_hud_pulse)
+        self.scanner_line.place_forget()
+        dot_color = THEME["success"] if self._pulse_step == 0 else "#00A86B"
+        self.hud_ready_lbl.configure(text="● SYSTEM READY", text_color=dot_color)
+        # Slow 650ms idle tick so UI stays completely idle and lag-free
+        self.after(650, self._animate_hud_pulse)
 
     # ------------------------------------------------------------------ #
     # Layout Construction
@@ -609,6 +597,7 @@ class ApexWallApp(_BaseCTk):
             segmented_button_selected_hover_color=THEME["accent_cyan_hover"],
             segmented_button_unselected_color=THEME["bg_card"],
             text_color=THEME["text_primary"],
+            command=self._on_tab_changed,
         )
         self.tabs.grid(row=0, column=0, sticky="nsew", padx=10, pady=8)
 
@@ -836,7 +825,12 @@ class ApexWallApp(_BaseCTk):
                 apply_translucent_taskbar(*self._active_tb_rgb)
             except Exception:
                 pass
-        self.after(2000, self._keep_taskbar_tint)
+        self.after(6000, self._keep_taskbar_tint)
+
+    def _on_tab_changed(self) -> None:
+        if self.tabs.get() == "LIVE WALLPAPERS" and not self._live_initialized:
+            self._live_initialized = True
+            self._run_live_search(self.live_entry.get())
 
     def _on_tb_sync_toggled(self) -> None:
         self._play_sfx("click")
@@ -1163,8 +1157,8 @@ class ApexWallApp(_BaseCTk):
                         pass
                     return None
 
-                with ThreadPoolExecutor(max_workers=12) as pool:
-                    raw_loaded = list(pool.map(_fetch_thumb, fresh_items[:72]))
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    raw_loaded = list(pool.map(_fetch_thumb, fresh_items[:36]))
                 loaded = [pair for pair in raw_loaded if pair is not None]
 
                 self.after(0, lambda: self._render_live_results(loaded, append=append))
@@ -1199,8 +1193,18 @@ class ApexWallApp(_BaseCTk):
             ).grid(row=0, column=0, columnspan=3, pady=40)
             return
 
-        for offset, (item, pil_img) in enumerate(loaded):
-            idx = start_idx + offset
+        self._render_live_batch(loaded, start_idx, 0)
+
+    def _render_live_batch(
+        self,
+        loaded: list[tuple[DiscoverItem, Image.Image | None]],
+        start_idx: int,
+        offset: int,
+    ) -> None:
+        batch_end = min(offset + 6, len(loaded))
+        for i in range(offset, batch_end):
+            item, pil_img = loaded[i]
+            idx = start_idx + i
             row, col = divmod(idx, 3)
             card = ctk.CTkFrame(
                 self.live_scroll,
@@ -1211,7 +1215,6 @@ class ApexWallApp(_BaseCTk):
             )
             card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
             card.grid_columnconfigure(0, weight=1)
-            self._bind_hover_glow(card, THEME["border_glass"], THEME["accent_magenta"])
 
             if pil_img is not None:
                 ctk_img = ctk.CTkImage(pil_img, pil_img, size=pil_img.size)
@@ -1244,6 +1247,10 @@ class ApexWallApp(_BaseCTk):
                 font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
                 command=lambda it=item: self._select_live_item(it),
             ).grid(row=0, column=0, sticky="ew")
+
+        if batch_end < len(loaded):
+            self.after(16, lambda: self._render_live_batch(loaded, start_idx, batch_end))
+            return
 
         next_row = (start_idx + len(loaded) + 2) // 3 + 1
         self._live_load_more_btn = ctk.CTkButton(
@@ -1286,6 +1293,17 @@ class ApexWallApp(_BaseCTk):
                 if pixels == 0:
                     pixels = -150 if event.delta > 0 else 150
                 sf._parent_canvas.yview_scroll(pixels, "units")
+                # Check infinite scroll only when user scrolls down
+                if pixels > 0:
+                    try:
+                        _top, bottom = sf._parent_canvas.yview()
+                        if bottom >= 0.85:
+                            if sf is self.discover_scroll and not self._discover_loading and len(self.discover_thumbs) >= 6:
+                                self._run_discover_search(self.discover_entry.get(), append=True)
+                            elif sf is self.live_scroll and not self._live_loading and len(self.live_thumbs) >= 6:
+                                self._run_live_search(self.live_entry.get(), append=True)
+                    except Exception:
+                        pass
                 return "break"
         return None
 
@@ -1399,8 +1417,8 @@ class ApexWallApp(_BaseCTk):
                         pass
                     return None
 
-                with ThreadPoolExecutor(max_workers=12) as pool:
-                    raw_loaded = list(pool.map(_fetch_thumb, fresh_items[:72]))
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    raw_loaded = list(pool.map(_fetch_thumb, fresh_items[:36]))
                 loaded = [pair for pair in raw_loaded if pair is not None]
 
                 self.after(0, lambda: self._render_discover_results(loaded, append=append))
@@ -1447,8 +1465,18 @@ class ApexWallApp(_BaseCTk):
             ).grid(row=0, column=0, columnspan=2, pady=40)
             return
 
-        for offset, (item, pil_img) in enumerate(loaded):
-            idx = start_idx + offset
+        self._render_discover_batch(loaded, start_idx, 0)
+
+    def _render_discover_batch(
+        self,
+        loaded: list[tuple[DiscoverItem, Image.Image | None]],
+        start_idx: int,
+        offset: int,
+    ) -> None:
+        batch_end = min(offset + 6, len(loaded))
+        for i in range(offset, batch_end):
+            item, pil_img = loaded[i]
+            idx = start_idx + i
             row, col = divmod(idx, 3)
             card = ctk.CTkFrame(
                 self.discover_scroll,
@@ -1459,7 +1487,6 @@ class ApexWallApp(_BaseCTk):
             )
             card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
             card.grid_columnconfigure(0, weight=1)
-            self._bind_hover_glow(card, THEME["border_glass"], THEME["accent_cyan"])
 
             if pil_img is not None:
                 ctk_img = ctk.CTkImage(pil_img, pil_img, size=pil_img.size)
@@ -1508,6 +1535,10 @@ class ApexWallApp(_BaseCTk):
                 font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
                 command=lambda it=item: self._select_discover_item(it, auto_apply=True),
             ).grid(row=0, column=1, sticky="ew", padx=(4, 0))
+
+        if batch_end < len(loaded):
+            self.after(16, lambda: self._render_discover_batch(loaded, start_idx, batch_end))
+            return
 
         next_row = (start_idx + len(loaded) + 2) // 3 + 1
         self._discover_load_more_btn = ctk.CTkButton(
