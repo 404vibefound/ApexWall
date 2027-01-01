@@ -751,6 +751,43 @@
       .nav-links a:not(.nav-cta) { display: none; }
       .topbar { margin: 10px 14px 0; }
     }
+    @media (max-width: 640px) {
+      .wrap { padding: 0 16px; }
+      .topbar { top: 8px; margin: 8px 12px 0; }
+      .topbar-inner { height: 52px; padding: 0 14px; }
+      .hero { padding: 36px 0 40px; }
+      .hero-grid { gap: 28px; }
+      .kicker { font-size: 0.66rem; padding: 5px 11px; margin-bottom: 16px; }
+      .hero h1 { font-size: clamp(2.1rem, 9.5vw, 2.75rem); margin-bottom: 16px; }
+      .hero-copy { font-size: 0.96rem; margin-bottom: 22px; }
+      .cta-row { flex-direction: column; gap: 10px; }
+      .cta-row .btn { width: 100%; justify-content: center; padding: 14px 18px; }
+      .spec-row { padding: 12px 16px; }
+      .spec-k { font-size: 0.68rem; }
+      .spec-v { font-size: 0.76rem; }
+      .stage-section, .split-section, .platforms { padding: 44px 0; }
+      .stage-head { gap: 14px; margin-bottom: 16px; }
+      .stage-title { font-size: 1.35rem; }
+      .stage-tabs {
+        width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      .stage-tabs::-webkit-scrollbar { display: none; }
+      .stage-tab { flex: 0 0 auto; white-space: nowrap; font-size: 0.7rem; padding: 8px 13px; }
+      .stage-bar { padding: 10px 14px; font-size: 0.66rem; flex-wrap: wrap; gap: 6px; }
+      .stage-body { padding: 12px; }
+      .app-android-split { gap: 14px; }
+      .app-android-split > div:first-child { margin: 0 auto; }
+      .phone-sheet-preview { padding: 16px; }
+      .app-win-cmd { grid-template-columns: 1fr; }
+      .feature-item { grid-template-columns: 34px 1fr; gap: 12px; padding: 20px 0; }
+      .platform-box { padding: 20px; border-radius: 22px; }
+      .platform-box .btn { width: 100%; justify-content: center; }
+      footer { padding: 28px 0 36px; flex-direction: column; align-items: flex-start; }
+    }
   </style>
 </head>
 <body>
@@ -1043,6 +1080,17 @@
     const stageTabs = document.querySelectorAll('.stage-tab');
     if (isAndroidDevice && stageTabs[1]) {
       switchTab('android', stageTabs[1]);
+      // Prioritize Android APK CTA on Android phones
+      const ctaRow = document.querySelector('.cta-row');
+      const apkBtn = ctaRow && ctaRow.querySelector('a[href$=".apk"]');
+      const exeBtn = ctaRow && ctaRow.querySelector('a[href$=".exe"]');
+      if (ctaRow && apkBtn && exeBtn) {
+        apkBtn.classList.remove('btn-secondary');
+        apkBtn.classList.add('btn-primary');
+        exeBtn.classList.remove('btn-primary');
+        exeBtn.classList.add('btn-secondary');
+        ctaRow.insertBefore(apkBtn, exeBtn);
+      }
     } else {
       switchTab('windows', stageTabs[0]);
     }
