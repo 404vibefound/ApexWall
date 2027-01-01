@@ -1224,7 +1224,7 @@ class ApexWallApp(_BaseCTk):
                                 if im.width < im.height * 1.25:
                                     return None
                                 cp = im.copy()
-                                cp.thumbnail((310, 185), Image.Resampling.LANCZOS)
+                                cp.thumbnail((560, 320), Image.Resampling.LANCZOS)
                                 return it, cp
                     except Exception:
                         pass
@@ -1290,7 +1290,9 @@ class ApexWallApp(_BaseCTk):
             card.grid_columnconfigure(0, weight=1)
 
             if pil_img is not None:
-                ctk_img = ctk.CTkImage(pil_img, pil_img, size=pil_img.size)
+                disp_w = 310
+                disp_h = max(140, min(195, int(disp_w * pil_img.height / max(1, pil_img.width))))
+                ctk_img = ctk.CTkImage(pil_img, pil_img, size=(disp_w, disp_h))
                 self.live_thumbs.append(ctk_img)
                 img_lbl = ctk.CTkLabel(card, image=ctk_img, text="")
                 img_lbl.grid(row=0, column=0, padx=6, pady=(6, 4))
@@ -1495,7 +1497,7 @@ class ApexWallApp(_BaseCTk):
                                 if im.width < im.height * 1.25:
                                     return None
                                 cp = im.copy()
-                                cp.thumbnail((310, 185), Image.Resampling.LANCZOS)
+                                cp.thumbnail((560, 320), Image.Resampling.LANCZOS)
                                 return it, cp
                     except Exception:
                         pass
@@ -1573,7 +1575,9 @@ class ApexWallApp(_BaseCTk):
             card.grid_columnconfigure(0, weight=1)
 
             if pil_img is not None:
-                ctk_img = ctk.CTkImage(pil_img, pil_img, size=pil_img.size)
+                disp_w = 310
+                disp_h = max(140, min(195, int(disp_w * pil_img.height / max(1, pil_img.width))))
+                ctk_img = ctk.CTkImage(pil_img, pil_img, size=(disp_w, disp_h))
                 self.discover_thumbs.append(ctk_img)
                 img_lbl = ctk.CTkLabel(card, image=ctk_img, text="")
                 img_lbl.grid(row=0, column=0, padx=6, pady=(6, 4))
@@ -2109,8 +2113,10 @@ class ApexWallApp(_BaseCTk):
                 try:
                     with Image.open(thumb_path) as im:
                         im_copy = im.copy()
-                        im_copy.thumbnail((290, 170), Image.Resampling.LANCZOS)
-                        ctk_img = ctk.CTkImage(im_copy, im_copy, size=im_copy.size)
+                        im_copy.thumbnail((560, 320), Image.Resampling.LANCZOS)
+                        disp_w = 290
+                        disp_h = max(140, min(185, int(disp_w * im_copy.height / max(1, im_copy.width))))
+                        ctk_img = ctk.CTkImage(im_copy, im_copy, size=(disp_w, disp_h))
                         self.library_thumbs.append(ctk_img)
                         ctk.CTkLabel(card, image=ctk_img, text="").grid(row=0, column=0, padx=6, pady=(6, 4))
                 except Exception:

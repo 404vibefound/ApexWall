@@ -115,11 +115,19 @@ def download_and_apply_update(
         current_exe = Path(sys.executable).resolve()
         swap_bat = UPDATES_DIR / "apply_update.bat"
         swap_bat.write_text(
-            "@echo off\n"
-            "timeout /t 2 /nobreak >nul\n"
-            f'move /y "{staged_exe}" "{current_exe}" >nul\n'
-            f'start "" "{current_exe}"\n'
-            'del "%~f0"\n',
+            "@echo off\r\n"
+            "setlocal\r\n"
+            "set /a tries=0\r\n"
+            ":waitloop\r\n"
+            "ping 127.0.0.1 -n 2 >nul\r\n"
+            f'del /f /q "{current_exe}" >nul 2>&1\r\n'
+            f'if exist "{current_exe}" (\r\n'
+            "  set /a tries+=1\r\n"
+            "  if %tries% lss 20 goto waitloop\r\n"
+            ")\r\n"
+            f'move /y "{staged_exe}" "{current_exe}" >nul 2>&1\r\n'
+            f'if exist "{current_exe}" start "" "{current_exe}"\r\n'
+            'del "%~f0" >nul 2>&1\r\n',
             encoding="utf-8",
         )
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
