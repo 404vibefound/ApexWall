@@ -55,23 +55,23 @@ def save_lossless_png(image_bytes: bytes, title: str, source_url: str) -> tuple[
         thumb.thumbnail((420, 240), Image.Resampling.LANCZOS)
         thumb.save(thumb_path, format="PNG")
 
-        # Center-crop to exact physical monitor aspect ratio so Windows never performs blurry runtime scaling
-        src_ratio = rgb.width / rgb.height
-        dst_ratio = target_w / target_h
-        if abs(src_ratio - dst_ratio) > 0.01:
-            if src_ratio > dst_ratio:
-                new_w = int(rgb.height * dst_ratio)
-                left = (rgb.width - new_w) // 2
-                rgb = rgb.crop((left, 0, left + new_w, rgb.height))
-            else:
-                new_h = int(rgb.width / dst_ratio)
-                top = (rgb.height - new_h) // 2
-                rgb = rgb.crop((0, top, rgb.width, top + new_h))
+        # Preserve big original wallpapers at full native resolution (never crop or zoom/downscale)
+        if rgb.width < target_w and rgb.height < target_h:
+            src_ratio = rgb.width / rgb.height
+            dst_ratio = target_w / target_h
+            if abs(src_ratio - dst_ratio) > 0.01:
+                if src_ratio > dst_ratio:
+                    new_w = int(rgb.height * dst_ratio)
+                    left = (rgb.width - new_w) // 2
+                    rgb = rgb.crop((left, 0, left + new_w, rgb.height))
+                else:
+                    new_h = int(rgb.width / dst_ratio)
+                    top = (rgb.height - new_h) // 2
+                    rgb = rgb.crop((0, top, rgb.width, top + new_h))
 
-        if rgb.size != (target_w, target_h):
-            rgb = rgb.resize((target_w, target_h), Image.Resampling.LANCZOS)
-            # Subtle crispness restoration after resampling so text/edges stay razor sharp
-            rgb = rgb.filter(ImageFilter.UnsharpMask(radius=0.9, percent=70, threshold=2))
+            if rgb.size != (target_w, target_h):
+                rgb = rgb.resize((target_w, target_h), Image.Resampling.LANCZOS)
+                rgb = rgb.filter(ImageFilter.UnsharpMask(radius=0.9, percent=70, threshold=2))
 
         rgb.save(png_path, format="PNG", compress_level=0)
 
@@ -79,13 +79,13 @@ def save_lossless_png(image_bytes: bytes, title: str, source_url: str) -> tuple[
 
 
 def configure_windows_desktop_registry() -> list[str]:
-    """Set WallpaperStyle=10 (Fill), TileWallpaper=0, and JPEGImportQuality=100."""
+    """Set WallpaperStyle=6 (Fit, no crop/zoom), TileWallpaper=0, and JPEGImportQuality=100."""
     key_path = r"Control Panel\Desktop"
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE) as key:
-        winreg.SetValueEx(key, "WallpaperStyle", 0, winreg.REG_SZ, "10")
+        winreg.SetValueEx(key, "WallpaperStyle", 0, winreg.REG_SZ, "6")
         winreg.SetValueEx(key, "TileWallpaper", 0, winreg.REG_SZ, "0")
         winreg.SetValueEx(key, "JPEGImportQuality", 0, winreg.REG_DWORD, 100)
-    return ["Registry updated: WallpaperStyle=10 (Fill), TileWallpaper=0, JPEGImportQuality=100."]
+    return ["Registry updated: WallpaperStyle=6 (Fit, no crop/zoom), TileWallpaper=0, JPEGImportQuality=100."]
 
 
 def _clear_windows_wallpaper_cache() -> None:
