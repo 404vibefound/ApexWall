@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from urllib.parse import quote_plus, urljoin
@@ -14,6 +16,47 @@ from bs4 import BeautifulSoup
 from .config import DEFAULT_HEADERS
 from .extractor import strip_resize_params
 from .http_client import http_get
+
+_ANIME_KEYWORDS = (
+    "anime", "manga", "otaku", "chibi", "kawaii", "genshin", "naruto",
+    "one piece", "demon slayer", "jujutsu", "gojo", "vocaloid", "miku",
+    "vtuber", "hololive", "cosplay", "fan art", "fanart", "waifu",
+)
+_NSFW_KEYWORDS = (
+    "nsfw", "18+", "r18", "hentai", "ecchi", "bikini", "lingerie",
+    "swimsuit", "nude", "naked", "lewd", "oppai", "boobs", "cleavage",
+    "seductive", "sexy", "erotic", "ahegao", "pinup", "pin-up", "boudoir",
+    "uncensored", "onlyfans", "femdom", "loli", "shota", "succubus",
+)
+_WATERMARK_KEYWORDS = (
+    "shutterstock", "istockphoto", "gettyimages", "alamy", "dreamstime",
+    "123rf", "depositphotos", "vecteezy", "freepik", "zedge", "watermark",
+)
+
+_PIN_LOCK = threading.Lock()
+_PIN_SESSION: requests.Session | None = None
+_PIN_BOOKMARKS: dict[str, str] = {}
+
+
+def _is_anime_allowed(query: str) -> bool:
+    low = (query or "").lower()
+    return any(k in low for k in _ANIME_KEYWORDS)
+
+
+def _is_nsfw_text(text: str) -> bool:
+    low = (text or "").lower()
+    return any(k in low for k in _NSFW_KEYWORDS)
+
+
+def _is_blocked_item(item: "DiscoverItem", allow_anime: bool) -> bool:
+    combined = f"{item.title} {item.full_url} {item.page_url}".lower()
+    if any(k in combined for k in _NSFW_KEYWORDS):
+        return True
+    if any(k in combined for k in _WATERMARK_KEYWORDS):
+        return True
+    if not allow_anime and any(k in combined for k in _ANIME_KEYWORDS):
+        return True
+    return False
 
 
 @dataclass
@@ -34,21 +77,24 @@ def fetch_wallhaven(
     min_res: str = "1920x1080",
     ratios: str = "16x10,16x9",
 ) -> list[DiscoverItem]:
-    """Query Wallhaven's public search API (strictly landscape)."""
-    sorting = "relevance" if query.strip() else ("toplist", "favorites", "views", "random")[(page - 1) % 4]
-    wh_page = page if query.strip() else ((page - 1) // 4) + 1
+    """Query Wallhaven's public search API (strictly landscape, anime excluded unless searched)."""
+    q = query.strip()
+    sorting = ("favorites" if page == 1 else "relevance") if q else ("toplist", "favorites", "views", "random")[(page - 1) % 4]
+    wh_page = page if q else ((page - 1) // 4) + 1
+    cats = "110" if _is_anime_allowed(q) else "100"
     params = {
         "purity": "100",
-        "categories": "111",
+        "categories": cats,
         "atleast": min_res,
         "sorting": sorting,
-        "topRange": "1M",
         "page": str(wh_page),
     }
+    if not q and sorting == "toplist":
+        params["topRange"] = "1M"
     if ratios:
         params["ratios"] = ratios
-    if query.strip():
-        params["q"] = query.strip()
+    if q:
+        params["q"] = q
 
     headers = dict(DEFAULT_HEADERS)
     headers["Accept"] = "application/json"
@@ -85,45 +131,102 @@ def fetch_wallhaven(
     return items
 
 
-def fetch_pinterest_wallpapers(query: str = "", page: int = 1) -> list[DiscoverItem]:
-    """Extract landscape Pinterest wallpapers via wide-aspect web index + pinimg upgrade."""
-    q = query.strip() or "aesthetic dark cyberpunk anime landscape"
-    first = (page - 1) * 24 + 1
-    search_q = f"pinterest {q} desktop wallpaper 4k"
-    url = (
-        f"https://www.bing.com/images/async?q={quote_plus(search_q)}"
-        f"&first={first}&count=28&qft=+filterui:imagesize-wallpaper+filterui:aspect-wide"
-    )
-    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
-    resp.raise_for_status()
+def _get_pinterest_session(source_url: str) -> tuple[requests.Session, str]:
+    global _PIN_SESSION
+    with _PIN_LOCK:
+        if _PIN_SESSION is None:
+            sess = requests.Session()
+            sess.headers.update({
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                )
+            })
+            sess.get(f"https://www.pinterest.com{source_url}", timeout=12)
+            _PIN_SESSION = sess
+        csrf = _PIN_SESSION.cookies.get("csrftoken", "")
+        if not csrf:
+            _PIN_SESSION.get(f"https://www.pinterest.com{source_url}", timeout=12)
+            csrf = _PIN_SESSION.cookies.get("csrftoken", "")
+        return _PIN_SESSION, csrf
 
-    soup = BeautifulSoup(resp.text, "lxml")
+
+def fetch_pinterest_wallpapers(query: str = "", page: int = 1) -> list[DiscoverItem]:
+    """Direct Pinterest BaseSearchResource 4K landscape search engine (zero quality compromise)."""
+    q = query.strip()
+    if _is_nsfw_text(q):
+        return []
+    daily_queries = (
+        "4k amoled dark desktop wallpaper",
+        "4k landscape nature mountain wallpaper",
+        "4k cyberpunk neon city desktop wallpaper",
+        "4k minimalist dark setup wallpaper",
+        "4k space galaxy desktop wallpaper",
+        "4k supercar dark desktop wallpaper",
+    )
+    if q:
+        search_q = f"{q} 4k desktop wallpaper"
+    else:
+        day_seed = int(time.time() // 86400)
+        search_q = daily_queries[(day_seed + ((page - 1) // 3)) % len(daily_queries)]
+
+    source_url = f"/search/pins/?q={quote_plus(search_q)}"
+    sess, csrf = _get_pinterest_session(source_url)
+
+    options: dict[str, object] = {"query": search_q, "scope": "pins", "page_size": 50}
+    if page > 1:
+        prev_bm = _PIN_BOOKMARKS.get(f"{search_q}:{page - 1}")
+        if prev_bm:
+            options["bookmarks"] = [prev_bm]
+
+    headers = {
+        "Accept": "application/json, text/javascript, */*; q=0.01",
+        "X-Requested-With": "XMLHttpRequest",
+        "X-CSRFToken": csrf,
+        "X-Pinterest-AppState": "active",
+        "X-Pinterest-Source-Url": source_url,
+        "X-Pinterest-PWS-Handler": "www/search/[scope].js",
+        "Referer": "https://www.pinterest.com/",
+    }
+    params = {
+        "source_url": source_url,
+        "data": json.dumps({"options": options, "context": {}}),
+    }
+    resp = sess.get(
+        "https://www.pinterest.com/resource/BaseSearchResource/get/",
+        params=params,
+        headers=headers,
+        timeout=12,
+    )
+    resp.raise_for_status()
+    payload = resp.json().get("resource_response") or {}
+    bm = payload.get("bookmark") or ""
+    if bm and bm != "-end-":
+        _PIN_BOOKMARKS[f"{search_q}:{page}"] = bm
+
+    allow_anime = _is_anime_allowed(q)
     items: list[DiscoverItem] = []
-    for tag in soup.find_all("a", class_="iusc"):
-        raw_m = tag.get("m")
-        if not raw_m:
+    for row in (payload.get("data") or {}).get("results") or []:
+        images = row.get("images") or {}
+        orig = images.get("orig") or {}
+        w = int(orig.get("width") or 0)
+        h = int(orig.get("height") or 0)
+        orig_url = orig.get("url") or ""
+        if not orig_url or w < 1920 or w < h * 1.35:
             continue
-        try:
-            meta = json.loads(raw_m)
-        except Exception:
-            continue
-        murl = meta.get("murl") or ""
-        turl = meta.get("turl") or ""
-        purl = meta.get("purl") or murl
-        title = (meta.get("t") or "Pinterest Wallpaper").strip()
-        if not murl or not turl:
-            continue
-        upgraded = strip_resize_params(murl)
-        items.append(
-            DiscoverItem(
-                title=title[:48],
-                thumb_url=turl,
-                full_url=upgraded,
-                page_url=purl,
-                resolution="Pinterest Wide",
-                source="Pinterest",
-            )
+        thumb_736 = (images.get("736x") or {}).get("url") or orig_url
+        title = (row.get("grid_title") or row.get("title") or "Pinterest 4K").strip()[:48]
+        res_tag = f"4K {w}×{h}" if w >= 3840 or h >= 2160 else f"{w}×{h}"
+        item = DiscoverItem(
+            title=title,
+            thumb_url=thumb_736,
+            full_url=orig_url,
+            page_url=f"https://www.pinterest.com/pin/{row.get('id', '')}/" if row.get("id") else orig_url,
+            resolution=res_tag,
+            source="Pinterest",
         )
+        if not _is_blocked_item(item, allow_anime):
+            items.append(item)
     return items
 
 
@@ -795,6 +898,7 @@ def fetch_live_videos(query: str = "", page: int = 1) -> list[DiscoverItem]:
             except Exception:
                 pass
 
+    allow_anime = _is_anime_allowed(query)
     merged: list[DiscoverItem] = []
     seen: set[str] = set()
     max_len = max((len(b) for b in buckets), default=0)
@@ -802,7 +906,7 @@ def fetch_live_videos(query: str = "", page: int = 1) -> list[DiscoverItem]:
         for bucket in buckets:
             if i < len(bucket):
                 it = bucket[i]
-                if it.full_url not in seen:
+                if not _is_blocked_item(it, allow_anime) and it.full_url not in seen:
                     seen.add(it.full_url)
                     merged.append(it)
     return merged
@@ -816,30 +920,34 @@ def search_discover(
     ratios: str = "16x10,16x9",
 ) -> list[DiscoverItem]:
     """Search one source or aggregate all landscape wallpaper sources in parallel."""
+    if _is_nsfw_text(query):
+        return []
+    allow_anime = _is_anime_allowed(query)
+
     if source == "Live Videos (4K)":
         return fetch_live_videos(query=query, page=page)
     if source == "Alpha Coders":
-        return fetch_alphacoders(query=query, page=page)
+        return [it for it in fetch_alphacoders(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
     if source == "WallpapersDen":
-        return fetch_wallpapersden(query=query, page=page)
+        return [it for it in fetch_wallpapersden(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
     if source == "Wallhaven":
-        return fetch_wallhaven(query=query, page=page, min_res=min_res, ratios=ratios)
+        return [it for it in fetch_wallhaven(query=query, page=page, min_res=min_res, ratios=ratios) if not _is_blocked_item(it, allow_anime)]
     if source == "4KWallpapers":
-        return fetch_4kwallpapers(query=query, page=page)
+        return [it for it in fetch_4kwallpapers(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
     if source == "HDQWalls":
-        return fetch_hdqwalls(query=query, page=page)
+        return [it for it in fetch_hdqwalls(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
     if source == "UHDpaper":
-        return fetch_uhdpaper(query=query, page=page)
+        return [it for it in fetch_uhdpaper(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
     if source == "Pinterest":
         return fetch_pinterest_wallpapers(query=query, page=page)
     if source == "Web Search (All Sites)":
-        return fetch_bing_web_wallpapers(query=query, page=page, min_res=min_res)
+        return [it for it in fetch_bing_web_wallpapers(query=query, page=page, min_res=min_res) if not _is_blocked_item(it, allow_anime)]
     if source == "ArtStation":
-        return fetch_artstation(query=query, page=page)
+        return [it for it in fetch_artstation(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
     if source == "Wikimedia 4K":
-        return fetch_wikimedia(query=query, page=page)
+        return [it for it in fetch_wikimedia(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
     if source == "NASA Space":
-        return fetch_nasa(query=query, page=page)
+        return [it for it in fetch_nasa(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
 
     # Default: "All Sources" parallel fan-out across all top-tier landscape wallpaper sites
     tasks = [
@@ -875,7 +983,7 @@ def search_discover(
         for bucket in buckets:
             if i < len(bucket):
                 item = bucket[i]
-                if item.full_url not in seen_urls:
+                if not _is_blocked_item(item, allow_anime) and item.full_url not in seen_urls:
                     seen_urls.add(item.full_url)
                     merged.append(item)
     return merged
