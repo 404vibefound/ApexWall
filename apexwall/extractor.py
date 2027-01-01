@@ -473,6 +473,13 @@ def extract_from_url(
     if is_direct_image_url(url):
         stripped = strip_resize_params(url)
         urls_to_try = [stripped, url] if stripped != url else [url]
+        # Alpha Coders / CDN thumbnails are often .webp while originals are .png or .jpg
+        if "alphacoders.com" in stripped.lower() or "hdqwalls.com" in stripped.lower() or "pinimg.com" in stripped.lower():
+            base_no_ext = re.sub(r"\.(webp|jpg|jpeg|png)(\?.*)?$", "", stripped, flags=re.IGNORECASE)
+            for ext in (".png", ".jpg", ".jpeg", ".webp"):
+                alt = base_no_ext + ext
+                if alt not in urls_to_try:
+                    urls_to_try.append(alt)
         for candidate in urls_to_try:
             log("INFO", f"Probing direct image: {candidate}")
             probed = _probe_image(candidate, referer=url, log=log)
