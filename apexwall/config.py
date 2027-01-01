@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "ApexWall"
-APP_VERSION = "2.4.6"
+APP_VERSION = "2.4.7"
 
 # Storage directories inside %APPDATA%/ApexWall
 APPDATA_ROOT = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / APP_NAME

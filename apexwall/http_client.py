@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import certifi
 import requests
 
 try:
@@ -22,9 +23,11 @@ def http_get(
     params: dict[str, Any] | None = None,
     timeout: int = 15,
     allow_redirects: bool = True,
+    stream: bool = False,
 ) -> Any:
     """Perform a GET request with Chrome TLS impersonation to avoid false 403 blocks."""
-    if CURL_CFFI_AVAILABLE and _creq is not None:
+    ca_bundle = certifi.where()
+    if CURL_CFFI_AVAILABLE and _creq is not None and not stream:
         try:
             clean_headers = (
                 {k: v for k, v in headers.items() if k.lower() != "user-agent"}
@@ -38,10 +41,10 @@ def http_get(
                 timeout=timeout,
                 allow_redirects=allow_redirects,
                 impersonate="chrome",
+                verify=ca_bundle,
             )
             if resp.status_code not in (403, 429, 503):
                 return resp
-            # Even if 403/503, return resp if it's the best we got
             return resp
         except Exception:
             pass
@@ -52,4 +55,6 @@ def http_get(
         params=params,
         timeout=timeout,
         allow_redirects=allow_redirects,
+        stream=stream,
+        verify=ca_bundle,
     )

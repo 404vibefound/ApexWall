@@ -375,7 +375,9 @@ def _fetch_html_with_playwright(url: str, log: LogFn) -> str | None:
 def _probe_image(url: str, referer: str, log: LogFn) -> tuple[bytes, int, int, str] | None:
     """Download candidate image and verify it with Pillow."""
     headers = dict(IMAGE_HEADERS)
-    if referer:
+    if "pinimg.com" in url.lower():
+        headers["Referer"] = "https://www.pinterest.com/"
+    elif referer:
         headers["Referer"] = referer
 
     try:
