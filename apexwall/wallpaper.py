@@ -79,13 +79,13 @@ def save_lossless_png(image_bytes: bytes, title: str, source_url: str) -> tuple[
 
 
 def configure_windows_desktop_registry() -> list[str]:
-    """Set WallpaperStyle=6 (Fit, no crop/zoom), TileWallpaper=0, and JPEGImportQuality=100."""
+    """Set WallpaperStyle=10 (Fill detected screen), TileWallpaper=0, and JPEGImportQuality=100."""
     key_path = r"Control Panel\Desktop"
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE) as key:
-        winreg.SetValueEx(key, "WallpaperStyle", 0, winreg.REG_SZ, "6")
+        winreg.SetValueEx(key, "WallpaperStyle", 0, winreg.REG_SZ, "10")
         winreg.SetValueEx(key, "TileWallpaper", 0, winreg.REG_SZ, "0")
         winreg.SetValueEx(key, "JPEGImportQuality", 0, winreg.REG_DWORD, 100)
-    return ["Registry updated: WallpaperStyle=6 (Fit, no crop/zoom), TileWallpaper=0, JPEGImportQuality=100."]
+    return ["Registry updated: WallpaperStyle=10 (Fill), TileWallpaper=0, JPEGImportQuality=100."]
 
 
 def _clear_windows_wallpaper_cache() -> None:
