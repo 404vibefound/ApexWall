@@ -1529,9 +1529,15 @@ class ApexWallApp(_BaseCTk):
                         self._seen_discover_urls.add(it.thumb_url)
                         fresh_items.append(it)
 
+                if not fresh_items and not append and items:
+                    fresh_items = items
+
                 def _fetch_thumb(it: DiscoverItem) -> tuple[DiscoverItem, Image.Image | None] | None:
                     try:
-                        r = http_get(it.thumb_url, headers=DEFAULT_HEADERS, timeout=7)
+                        hdrs = dict(DEFAULT_HEADERS)
+                        if "pinimg.com" in it.thumb_url.lower():
+                            hdrs["Referer"] = "https://www.pinterest.com/"
+                        r = http_get(it.thumb_url, headers=hdrs, timeout=7)
                         if r.ok:
                             with Image.open(io.BytesIO(r.content)) as im:
                                 # Strictly reject portrait & square thumbnails (require landscape >= 1.25 ratio)
@@ -1544,8 +1550,8 @@ class ApexWallApp(_BaseCTk):
                         pass
                     return None
 
-                with ThreadPoolExecutor(max_workers=8) as pool:
-                    raw_loaded = list(pool.map(_fetch_thumb, fresh_items[:36]))
+                with ThreadPoolExecutor(max_workers=12) as pool:
+                    raw_loaded = list(pool.map(_fetch_thumb, fresh_items[:56]))
                 loaded = [pair for pair in raw_loaded if pair is not None]
 
                 self.after(0, lambda: self._render_discover_results(loaded, append=append))

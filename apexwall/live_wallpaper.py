@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import os
 import re
@@ -13,10 +14,11 @@ from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
-from .config import DEFAULT_HEADERS, LIVE_DIR, ensure_directories
+from .config import APPDATA_ROOT, DEFAULT_HEADERS, LIVE_DIR, ensure_directories
 from .http_client import http_get
 
 _NATIVE_VIDEO_PROC: subprocess.Popen[str] | None = None
+_LIVE_PID_FILE = APPDATA_ROOT / "live_video.pid"
 
 
 def find_lively_cli() -> str | None:
@@ -217,19 +219,87 @@ def download_live_video(url: str) -> Path:
         return Path(filename)
 
 
+def _kill_pid_tree(pid: int) -> None:
+    """Terminate a process and all its WebView2 child processes silently."""
+    try:
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(pid)],
+            capture_output=True,
+            timeout=5,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    except Exception:
+        pass
+
+
+def _cleanup_live_layer_windows() -> None:
+    """Close any lingering ApexWall_LiveVideoLayer child window and repaint WorkerW/Progman."""
+    try:
+        user32 = ctypes.windll.user32
+        WM_CLOSE = 0x0010
+        SW_HIDE = 0
+        progman = user32.FindWindowW("Progman", None)
+        parents = [0]
+        if progman:
+            parents.append(progman)
+            w = user32.FindWindowExW(progman, 0, "WorkerW", None)
+            if w:
+                parents.append(w)
+        # Also scan top-level WorkerW windows
+        prev = 0
+        for _ in range(16):
+            ww = user32.FindWindowExW(0, prev, "WorkerW", None)
+            if not ww:
+                break
+            parents.append(ww)
+            prev = ww
+
+        for parent in parents:
+            hwnd = user32.FindWindowExW(parent, 0, None, "ApexWall_LiveVideoLayer")
+            if hwnd:
+                user32.ShowWindow(hwnd, SW_HIDE)
+                user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+            if parent:
+                user32.InvalidateRect(parent, None, True)
+    except Exception:
+        pass
+
+
 def stop_native_video_wallpaper() -> None:
-    """Stop any running native ApexWall desktop video loop process."""
+    """Stop any running native ApexWall desktop video loop or Lively Wallpaper session."""
     global _NATIVE_VIDEO_PROC
-    if _NATIVE_VIDEO_PROC is not None and _NATIVE_VIDEO_PROC.poll() is None:
+    pids: set[int] = set()
+    if _NATIVE_VIDEO_PROC is not None:
+        if _NATIVE_VIDEO_PROC.poll() is None:
+            pids.add(_NATIVE_VIDEO_PROC.pid)
+        _NATIVE_VIDEO_PROC = None
+
+    try:
+        if _LIVE_PID_FILE.exists():
+            raw = _LIVE_PID_FILE.read_text(encoding="utf-8").strip()
+            if raw.isdigit():
+                pids.add(int(raw))
+            _LIVE_PID_FILE.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+    for pid in pids:
+        _kill_pid_tree(pid)
+
+    _cleanup_live_layer_windows()
+
+    # Also close active Lively Wallpaper if Lively is installed
+    cli = find_lively_cli()
+    if cli:
         try:
-            _NATIVE_VIDEO_PROC.terminate()
-            _NATIVE_VIDEO_PROC.wait(timeout=3)
+            subprocess.run(
+                [cli, "closewp", "--monitor", "-1"],
+                capture_output=True,
+                timeout=6,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
         except Exception:
-            try:
-                _NATIVE_VIDEO_PROC.kill()
-            except Exception:
-                pass
-    _NATIVE_VIDEO_PROC = None
+            pass
 
 
 def set_lively_wallpaper(video_path: Path | str) -> str:
@@ -263,4 +333,9 @@ def set_lively_wallpaper(video_path: Path | str) -> str:
         stderr=subprocess.DEVNULL,
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
+    try:
+        ensure_directories()
+        _LIVE_PID_FILE.write_text(str(_NATIVE_VIDEO_PROC.pid), encoding="utf-8")
+    except Exception:
+        pass
     return f"Desktop 4K Live Wallpaper active: {Path(abs_path).name}"

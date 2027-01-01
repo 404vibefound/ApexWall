@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from urllib.parse import quote_plus, urljoin
 
+import certifi
 import requests
 from bs4 import BeautifulSoup
 
@@ -179,6 +180,40 @@ def fetch_wallhaven(
                 source="Wallhaven",
             )
         )
+    if not items and q and (min_res != "1920x1080" or ratios):
+        # Fallback to broader 1080p+ landscape search if strict 4K/ratio filter yielded 0
+        fallback_params = dict(params)
+        fallback_params["atleast"] = "1920x1080"
+        fallback_params.pop("ratios", None)
+        try:
+            r2 = http_get(
+                "https://wallhaven.cc/api/v1/search",
+                params=fallback_params,
+                headers=headers,
+                timeout=12,
+            )
+            if r2.ok:
+                for row in r2.json().get("data", []):
+                    full_url = row.get("path", "")
+                    thumb_url = (row.get("thumbs") or {}).get("large") or (row.get("thumbs") or {}).get("small") or ""
+                    if not full_url or not thumb_url:
+                        continue
+                    dim_x = int(row.get("dimension_x") or 0)
+                    dim_y = int(row.get("dimension_y") or 0)
+                    if dim_x and dim_y and dim_x < dim_y * 1.25:
+                        continue
+                    items.append(
+                        DiscoverItem(
+                            title=f"Wallhaven {row.get('id', '')}".strip(),
+                            thumb_url=thumb_url,
+                            full_url=full_url,
+                            page_url=row.get("url") or full_url,
+                            resolution=row.get("resolution") or "HD+",
+                            source="Wallhaven",
+                        )
+                    )
+        except Exception:
+            pass
     return items
 
 
@@ -187,6 +222,7 @@ def _get_pinterest_session(source_url: str) -> tuple[requests.Session, str]:
     with _PIN_LOCK:
         if _PIN_SESSION is None:
             sess = requests.Session()
+            sess.verify = certifi.where()
             sess.headers.update({
                 "User-Agent": (
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -203,7 +239,7 @@ def _get_pinterest_session(source_url: str) -> tuple[requests.Session, str]:
 
 
 def fetch_pinterest_wallpapers(query: str = "", page: int = 1) -> list[DiscoverItem]:
-    """Direct Pinterest BaseSearchResource 4K landscape search engine (zero quality compromise)."""
+    """Direct Pinterest BaseSearchResource landscape search engine with multi-page fill."""
     q = query.strip()
     if _is_nsfw_text(q):
         return []
@@ -216,20 +252,13 @@ def fetch_pinterest_wallpapers(query: str = "", page: int = 1) -> list[DiscoverI
         "4k supercar dark desktop wallpaper",
     )
     if q:
-        search_q = f"{q} 4k desktop wallpaper"
+        search_q = f"{q} 4k desktop wallpaper wide"
     else:
         day_seed = int(time.time() // 86400)
         search_q = daily_queries[(day_seed + ((page - 1) // 3)) % len(daily_queries)]
 
     source_url = f"/search/pins/?q={quote_plus(search_q)}"
     sess, csrf = _get_pinterest_session(source_url)
-
-    options: dict[str, object] = {"query": search_q, "scope": "pins", "page_size": 50}
-    if page > 1:
-        prev_bm = _PIN_BOOKMARKS.get(f"{search_q}:{page - 1}")
-        if prev_bm:
-            options["bookmarks"] = [prev_bm]
-
     headers = {
         "Accept": "application/json, text/javascript, */*; q=0.01",
         "X-Requested-With": "XMLHttpRequest",
@@ -239,101 +268,136 @@ def fetch_pinterest_wallpapers(query: str = "", page: int = 1) -> list[DiscoverI
         "X-Pinterest-PWS-Handler": "www/search/[scope].js",
         "Referer": "https://www.pinterest.com/",
     }
-    params = {
-        "source_url": source_url,
-        "data": json.dumps({"options": options, "context": {}}),
-    }
-    resp = sess.get(
-        "https://www.pinterest.com/resource/BaseSearchResource/get/",
-        params=params,
-        headers=headers,
-        timeout=12,
-    )
-    resp.raise_for_status()
-    payload = resp.json().get("resource_response") or {}
-    bm = payload.get("bookmark") or ""
-    if bm and bm != "-end-":
-        _PIN_BOOKMARKS[f"{search_q}:{page}"] = bm
 
     allow_anime = _is_anime_allowed(q)
-    items: list[DiscoverItem] = []
-    for row in (payload.get("data") or {}).get("results") or []:
-        images = row.get("images") or {}
-        orig = images.get("orig") or {}
-        w = int(orig.get("width") or 0)
-        h = int(orig.get("height") or 0)
-        orig_url = orig.get("url") or ""
-        if not orig_url or w < 1920 or w < h * 1.35:
-            continue
-        thumb_736 = (images.get("736x") or {}).get("url") or orig_url
-        title = (row.get("grid_title") or row.get("title") or "Pinterest 4K").strip()[:48]
-        res_tag = f"4K {w}×{h}" if w >= 3840 or h >= 2160 else f"{w}×{h}"
-        item = DiscoverItem(
-            title=title,
-            thumb_url=thumb_736,
-            full_url=orig_url,
-            page_url=f"https://www.pinterest.com/pin/{row.get('id', '')}/" if row.get("id") else orig_url,
-            resolution=res_tag,
-            source="Pinterest",
+    hi_res_items: list[DiscoverItem] = []
+    hd_items: list[DiscoverItem] = []
+    bm = _PIN_BOOKMARKS.get(f"{search_q}:{page - 1}", "") if page > 1 else ""
+
+    for attempt in range(2):
+        options: dict[str, object] = {"query": search_q, "scope": "pins", "page_size": 50}
+        if bm:
+            options["bookmarks"] = [bm]
+        params = {
+            "source_url": source_url,
+            "data": json.dumps({"options": options, "context": {}}),
+        }
+        resp = sess.get(
+            "https://www.pinterest.com/resource/BaseSearchResource/get/",
+            params=params,
+            headers=headers,
+            timeout=12,
         )
-        if not _is_blocked_item(item, allow_anime):
-            items.append(item)
-    return items
+        resp.raise_for_status()
+        payload = resp.json().get("resource_response") or {}
+        next_bm = payload.get("bookmark") or ""
+
+        for row in (payload.get("data") or {}).get("results") or []:
+            images = row.get("images") or {}
+            orig = images.get("orig") or {}
+            w = int(orig.get("width") or 0)
+            h = int(orig.get("height") or 0)
+            orig_url = orig.get("url") or ""
+            if not orig_url or w < 1280 or w < h * 1.25:
+                continue
+            thumb_736 = (images.get("736x") or {}).get("url") or orig_url
+            title = (row.get("grid_title") or row.get("title") or "Pinterest 4K").strip()[:48]
+            res_tag = f"4K {w}×{h}" if w >= 3840 or h >= 2160 else f"{w}×{h}"
+            item = DiscoverItem(
+                title=title,
+                thumb_url=thumb_736,
+                full_url=orig_url,
+                page_url=f"https://www.pinterest.com/pin/{row.get('id', '')}/" if row.get("id") else orig_url,
+                resolution=res_tag,
+                source="Pinterest",
+            )
+            if not _is_blocked_item(item, allow_anime):
+                if w >= 1920:
+                    hi_res_items.append(item)
+                else:
+                    hd_items.append(item)
+
+        if next_bm and next_bm != "-end-":
+            bm = next_bm
+            _PIN_BOOKMARKS[f"{search_q}:{page}"] = next_bm
+        else:
+            break
+        if len(hi_res_items) + len(hd_items) >= 12:
+            break
+
+    return hi_res_items + hd_items
+
+
+_WATERMARK_DOMAINS = (
+    "istockphoto", "shutterstock", "alamy", "gettyimages", "dreamstime",
+    "123rf", "depositphotos", "vecteezy", "freepik", "stock.adobe",
+)
 
 
 def fetch_bing_web_wallpapers(query: str = "", page: int = 1, min_res: str = "1920x1080") -> list[DiscoverItem]:
     """Search across all wallpaper websites via Bing Image Search (strictly landscape/wallpaper)."""
     q = query.strip() or "cyberpunk neon aesthetic dark"
     res_hint = "4k uhd" if "3840" in min_res else ("ultrawide" if "3440" in min_res else "4k")
-    search_q = f"{q} {res_hint} desktop wallpaper"
+    search_q = q if "wallpaper" in q.lower() else f"{q} {res_hint} desktop wallpaper"
     first = (page - 1) * 24 + 1
 
-    url = (
-        f"https://www.bing.com/images/async?q={quote_plus(search_q)}"
-        f"&first={first}&count=24&qft=+filterui:imagesize-wallpaper+filterui:aspect-wide"
-    )
-    resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
-    resp.raise_for_status()
-
-    soup = BeautifulSoup(resp.text, "lxml")
-    items: list[DiscoverItem] = []
-    for tag in soup.find_all("a", class_="iusc"):
-        raw_m = tag.get("m")
-        if not raw_m:
-            continue
-        try:
-            meta = json.loads(raw_m)
-        except Exception:
-            continue
-        murl = meta.get("murl") or ""
-        turl = meta.get("turl") or ""
-        purl = meta.get("purl") or murl
-        title = (meta.get("t") or "Web Wallpaper").strip()
-        if not murl or not turl:
-            continue
-        low_m = murl.lower()
-        if any(v in low_m for v in (".mp4", ".webm", "motionbgs", "moewalls", "lullpane", "mixkit", "youtube", "tiktok")):
-            continue
-        items.append(
-            DiscoverItem(
-                title=title[:48],
-                thumb_url=turl,
-                full_url=strip_resize_params(murl),
-                page_url=purl,
-                resolution="Web HD+",
-                source="Web Search",
-            )
+    def _run_bing(qft: str) -> list[DiscoverItem]:
+        url = (
+            f"https://www.bing.com/images/async?q={quote_plus(search_q)}"
+            f"&first={first}&count=28&qft={qft}"
         )
+        resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
+        resp.raise_for_status()
+        soup = BeautifulSoup(resp.text, "lxml")
+        out: list[DiscoverItem] = []
+        for tag in soup.find_all("a", class_="iusc"):
+            raw_m = tag.get("m")
+            if not raw_m:
+                continue
+            try:
+                meta = json.loads(raw_m)
+            except Exception:
+                continue
+            murl = meta.get("murl") or ""
+            turl = meta.get("turl") or ""
+            purl = meta.get("purl") or murl
+            title = (meta.get("t") or "Web Wallpaper").strip()
+            if not murl or not turl:
+                continue
+            low_m = murl.lower()
+            if any(v in low_m for v in (".mp4", ".webm", "motionbgs", "moewalls", "lullpane", "mixkit", "youtube", "tiktok")):
+                continue
+            if any(wm in low_m for wm in _WATERMARK_DOMAINS):
+                continue
+            out.append(
+                DiscoverItem(
+                    title=title[:48],
+                    thumb_url=turl,
+                    full_url=strip_resize_params(murl),
+                    page_url=purl,
+                    resolution="Web 4K",
+                    source="Web Search",
+                )
+            )
+        return out
+
+    items = _run_bing("+filterui:imagesize-wallpaper+filterui:aspect-wide")
+    if not items:
+        items = _run_bing("+filterui:imagesize-large+filterui:aspect-wide")
     return items
 
 
 def fetch_4kwallpapers(query: str = "", page: int = 1) -> list[DiscoverItem]:
     """Fetch 4K / Uncompressed PNG wallpapers from 4kwallpapers.com."""
     if query.strip():
-        url = f"https://4kwallpapers.com/search/?q={quote_plus(query.strip())}&page={page}"
-    else:
-        url = f"https://4kwallpapers.com/best-wallpapers/?page={page}"
+        # 4kwallpapers.com/search/ uses client-side Google Custom Search; query it via Bing site search
+        items = fetch_bing_web_wallpapers(f"site:4kwallpapers.com {query.strip()}", page=page, min_res="3840x2160")
+        for it in items:
+            it.source = "4KWallpapers"
+            it.resolution = "4K / PNG"
+        return items
 
+    url = f"https://4kwallpapers.com/best-wallpapers/?page={page}"
     resp = http_get(url, headers=DEFAULT_HEADERS, timeout=12)
     resp.raise_for_status()
     soup = BeautifulSoup(resp.text, "lxml")
@@ -963,6 +1027,11 @@ def fetch_live_videos(query: str = "", page: int = 1) -> list[DiscoverItem]:
                 if not _is_blocked_item(it, allow_anime) and it.full_url not in seen:
                     seen.add(it.full_url)
                     merged.append(it)
+    if not merged and query.strip():
+        # Retry with the primary keyword if a specific multi-word live query yielded 0
+        broad_q = query.strip().split()[0]
+        if broad_q.lower() != query.strip().lower():
+            return fetch_live_videos(query=broad_q, page=page)
     return merged
 
 
@@ -978,35 +1047,37 @@ def search_discover(
         return []
     allow_anime = _is_anime_allowed(query)
 
+    def _filter(rows: list[DiscoverItem]) -> list[DiscoverItem]:
+        return [it for it in rows if not _is_blocked_item(it, allow_anime)]
+
     if source == "Live Videos (4K)":
         return fetch_live_videos(query=query, page=page)
-    if source == "Alpha Coders":
-        return [it for it in fetch_alphacoders(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
-    if source == "WallpapersDen":
-        return [it for it in fetch_wallpapersden(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
-    if source == "Wallhaven":
-        return [it for it in fetch_wallhaven(query=query, page=page, min_res=min_res, ratios=ratios) if not _is_blocked_item(it, allow_anime)]
-    if source == "4KWallpapers":
-        return [it for it in fetch_4kwallpapers(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
-    if source == "HDQWalls":
-        return [it for it in fetch_hdqwalls(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
-    if source == "UHDpaper":
-        return [it for it in fetch_uhdpaper(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
-    if source == "Pinterest":
-        return fetch_pinterest_wallpapers(query=query, page=page)
-    if source == "Web Search (All Sites)":
-        return [it for it in fetch_bing_web_wallpapers(query=query, page=page, min_res=min_res) if not _is_blocked_item(it, allow_anime)]
-    if source == "ArtStation":
-        return [it for it in fetch_artstation(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
-    if source == "Wikimedia 4K":
-        return [it for it in fetch_wikimedia(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
-    if source == "NASA Space":
-        return [it for it in fetch_nasa(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
 
-    # Default: "All Sources" parallel fan-out across clean static 4K landscape wallpaper archives (no live/Bing clutter)
+    single_map = {
+        "Alpha Coders": lambda: fetch_alphacoders(query=query, page=page),
+        "WallpapersDen": lambda: fetch_wallpapersden(query=query, page=page),
+        "Wallhaven": lambda: fetch_wallhaven(query=query, page=page, min_res=min_res, ratios=ratios),
+        "4KWallpapers": lambda: fetch_4kwallpapers(query=query, page=page),
+        "HDQWalls": lambda: fetch_hdqwalls(query=query, page=page),
+        "UHDpaper": lambda: fetch_uhdpaper(query=query, page=page),
+        "Pinterest": lambda: fetch_pinterest_wallpapers(query=query, page=page),
+        "Web Search (All Sites)": lambda: fetch_bing_web_wallpapers(query=query, page=page, min_res=min_res),
+        "ArtStation": lambda: fetch_artstation(query=query, page=page),
+        "Wikimedia 4K": lambda: fetch_wikimedia(query=query, page=page),
+        "NASA Space": lambda: fetch_nasa(query=query, page=page),
+    }
+    if source in single_map:
+        res = _filter(single_map[source]())
+        if not res and query.strip() and source != "Web Search (All Sites)":
+            # Seamless fallback to full-web image search if a niche query returns 0 on a single archive
+            res = _filter(fetch_bing_web_wallpapers(query=query, page=page, min_res=min_res))
+        return res
+
+    # Default: "All Sources" parallel fan-out across 4K archives + full-web search engine
     tasks = [
         lambda: fetch_wallhaven(query=query, page=page, min_res=min_res, ratios=ratios),
         lambda: fetch_pinterest_wallpapers(query=query, page=page),
+        lambda: fetch_bing_web_wallpapers(query=query, page=page, min_res=min_res),
         lambda: fetch_alphacoders(query=query, page=page),
         lambda: fetch_wallpapersden(query=query, page=page),
         lambda: fetch_4kwallpapers(query=query, page=page),

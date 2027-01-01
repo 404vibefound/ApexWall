@@ -104,6 +104,9 @@ def _clear_windows_wallpaper_cache() -> None:
 
 def apply_wallpaper(png_path: Path | str) -> list[str]:
     """Apply a local image file as the Windows desktop wallpaper."""
+    from .live_wallpaper import stop_native_video_wallpaper
+
+    stop_native_video_wallpaper()
     abs_path = str(Path(png_path).resolve())
     logs = configure_windows_desktop_registry()
     _clear_windows_wallpaper_cache()
