@@ -1039,7 +1039,13 @@
       document.getElementById('stage-status').textContent = STAGE[key].status;
       document.getElementById('stage-content').innerHTML = STAGE[key].html;
     }
-    switchTab('windows', document.querySelector('.stage-tab'));
+    const isAndroidDevice = /android/i.test(navigator.userAgent || '');
+    const stageTabs = document.querySelectorAll('.stage-tab');
+    if (isAndroidDevice && stageTabs[1]) {
+      switchTab('android', stageTabs[1]);
+    } else {
+      switchTab('windows', stageTabs[0]);
+    }
 
     const observer = new IntersectionObserver((entries) => {
       entries.forEach(e => {
