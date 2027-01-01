@@ -22,27 +22,27 @@ def ensure_directories() -> None:
         folder.mkdir(parents=True, exist_ok=True)
 
 
-# Cyberpunk Command-Center Palette
+# iOS-Inspired Liquid Glass Obsidian Palette
 THEME = {
-    "bg_root": "#07070D",        # Deep obsidian base
-    "bg_glass": "#0D0E17",       # Carbon HUD panel
-    "bg_card": "#121422",        # Elevated tactical card
-    "bg_card_hover": "#1A1D33",  # Card hover state
-    "bg_input": "#090A12",       # Command input background
-    "border_glass": "#23263E",   # Subtle carbon edge
-    "border_neon": "#00F0FF",    # Electric Cyan highlight
-    "accent_cyan": "#00F0FF",    # Electric Cyan
-    "accent_cyan_hover": "#00C8D6",
-    "accent_magenta": "#FF0055", # Cyber Magenta
-    "accent_magenta_hover": "#D90048",
-    "accent_violet": "#9D4EDD",  # Acid Purple
-    "accent_violet_hover": "#8435C7",
-    "text_primary": "#F8FAFC",   # Crisp HUD white
-    "text_secondary": "#94A3B8", # Muted slate
+    "bg_root": "#060913",        # Deep atmospheric obsidian
+    "bg_glass": "#0E1525",       # Frosted glass panel
+    "bg_card": "#141D30",        # Elevated liquid glass card
+    "bg_card_hover": "#1B2740",  # Specular hover lift
+    "bg_input": "#0B101D",       # Deep glass search pill
+    "border_glass": "#2D3D5A",   # Specular ice-rim border
+    "border_neon": "#BAE6FD",    # Ice highlight rim
+    "accent_cyan": "#0A84FF",    # System Blue primary
+    "accent_cyan_hover": "#2E96FF",
+    "accent_magenta": "#38BDF8", # Crystal Sky Ice
+    "accent_magenta_hover": "#7DD3FC",
+    "accent_violet": "#6366F1",  # Deep Indigo refraction
+    "accent_violet_hover": "#818CF8",
+    "text_primary": "#F8FAFC",   # Crisp off-white
+    "text_secondary": "#CBD5E1", # Frosted slate
     "text_muted": "#64748B",
-    "success": "#00FF9D",
-    "warning": "#FFB800",
-    "error": "#FF0055",
+    "success": "#34D399",
+    "warning": "#FBBF24",
+    "error": "#FB7185",
 }
 
 DEFAULT_HEADERS = {

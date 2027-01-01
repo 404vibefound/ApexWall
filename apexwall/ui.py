@@ -121,8 +121,30 @@ def _extract_palette(pil_img: Image.Image, count: int = 6) -> list[str]:
     return hex_colors
 
 
+def _enable_windows_liquid_glass(window: tk.Misc) -> None:
+    """Apply Windows 11 DWM immersive dark mode, Mica/Acrylic backdrop, and glass border."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        window.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(window.winfo_id()) or window.winfo_id()
+        dwmapi = ctypes.windll.dwmapi
+        dark_val = ctypes.c_int(1)
+        dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(dark_val), ctypes.sizeof(dark_val))
+        # DWMWA_SYSTEMBACKDROP_TYPE (38): 2 = Mica, 3 = Acrylic
+        backdrop = ctypes.c_int(3)
+        dwmapi.DwmSetWindowAttribute(hwnd, 38, ctypes.byref(backdrop), ctypes.sizeof(backdrop))
+        # Subtle glass border color (BGR: 0x005A3D2D)
+        border_col = ctypes.c_int(0x005A3D2D)
+        dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(border_col), ctypes.sizeof(border_col))
+    except Exception:
+        pass
+
+
 class ApexWallApp(_BaseCTk):
-    """High-contrast Cyberpunk Command-Center UI for ApexWall v2."""
+    """iOS-Inspired Liquid Glass Studio UI for ApexWall."""
 
     def __init__(self) -> None:
         ctk.set_appearance_mode("dark")
@@ -131,15 +153,16 @@ class ApexWallApp(_BaseCTk):
 
         ensure_directories()
 
-        self.font_hud = _pick_font(("Orbitron", "Rajdhani", "Bahnschrift", "Segoe UI Black"), "Segoe UI Black")
-        self.font_ui = _pick_font(("Rajdhani", "Bahnschrift", "Segoe UI"), "Segoe UI")
+        self.font_hud = _pick_font(("Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI"), "Segoe UI")
+        self.font_ui = _pick_font(("Segoe UI Variable Text", "Segoe UI"), "Segoe UI")
         self.font_mono = _pick_font(("JetBrains Mono", "Cascadia Code", "Consolas"), "Consolas")
 
-        self.title(f"{APP_NAME} // ENGINE v2 — CYBER COMMAND CENTER")
+        self.title(f"{APP_NAME} — Liquid Glass Studio")
         self.geometry("1280x820")
         self.minsize(1060, 700)
         self.configure(fg_color=THEME["bg_root"])
         self._apply_app_icon()
+        self.after(60, lambda: _enable_windows_liquid_glass(self))
 
         self.current_result: ExtractionResult | None = None
         self.preview_ctk_image: ctk.CTkImage | None = None
