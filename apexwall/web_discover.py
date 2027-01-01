@@ -71,16 +71,67 @@ class DiscoverItem:
     source: str
 
 
+def fetch_trending_themes() -> list[str]:
+    """Detect today's trending landscape wallpaper themes (excluding anime/NSFW)."""
+    base = ["TRENDING", "AMOLED", "CYBERPUNK", "SPACE", "MINIMAL", "NATURE", "ABSTRACT", "CARS"]
+    try:
+        headers = dict(DEFAULT_HEADERS)
+        headers["Accept"] = "application/json"
+        resp = http_get(
+            "https://wallhaven.cc/api/v1/search",
+            params={
+                "purity": "100",
+                "categories": "100",
+                "ratios": "16x10,16x9",
+                "atleast": "1920x1080",
+                "sorting": "toplist",
+                "topRange": "1w",
+                "page": "1",
+            },
+            headers=headers,
+            timeout=10,
+        )
+        if resp.ok:
+            data = resp.json().get("data") or []
+            live_tags: list[str] = []
+            for row in data[:3]:
+                wid = row.get("id")
+                if not wid:
+                    continue
+                d_resp = http_get(f"https://wallhaven.cc/api/v1/w/{wid}", headers=headers, timeout=8)
+                if not d_resp.ok:
+                    continue
+                tags = (d_resp.json().get("data") or {}).get("tags") or []
+                for t in tags[:4]:
+                    name = str(t.get("name") or "").strip()
+                    low = name.lower()
+                    if (
+                        3 <= len(name) <= 14
+                        and " " not in name
+                        and low not in ("women", "woman", "men", "man", "girl", "girls", "watermarked", "watermark", "wallpaper", "4k", "hd")
+                        and not any(b in low for b in _ANIME_KEYWORDS + _NSFW_KEYWORDS)
+                        and name.upper() not in base
+                    ):
+                        live_tags.append(name.upper())
+            if live_tags:
+                dedup = list(dict.fromkeys(live_tags))[:2]
+                base = base[:2] + dedup + base[2:]
+    except Exception:
+        pass
+    return base[:9]
+
+
 def fetch_wallhaven(
     query: str = "",
     page: int = 1,
     min_res: str = "1920x1080",
     ratios: str = "16x10,16x9",
 ) -> list[DiscoverItem]:
-    """Query Wallhaven's public search API (strictly landscape, anime excluded unless searched)."""
+    """Query Wallhaven's public search API (strictly landscape, daily trending rotation)."""
     q = query.strip()
+    day_seed = int(time.time() // 86400)
     sorting = ("favorites" if page == 1 else "relevance") if q else ("toplist", "favorites", "views", "random")[(page - 1) % 4]
-    wh_page = page if q else ((page - 1) // 4) + 1
+    wh_page = page if q else (((page - 1) // 4) + 1 + (day_seed % 3))
     cats = "110" if _is_anime_allowed(q) else "100"
     params = {
         "purity": "100",
@@ -90,7 +141,7 @@ def fetch_wallhaven(
         "page": str(wh_page),
     }
     if not q and sorting == "toplist":
-        params["topRange"] = "1M"
+        params["topRange"] = "1w"
     if ratios:
         params["ratios"] = ratios
     if q:

@@ -20,7 +20,7 @@ from typing import Any
 import customtkinter as ctk
 from PIL import Image
 
-from .config import APP_NAME, APP_VERSION, DEFAULT_HEADERS, LIVE_DIR, THEME, WALLPAPERS_DIR, ensure_directories
+from .config import APPDATA_ROOT, APP_NAME, APP_VERSION, DEFAULT_HEADERS, LIVE_DIR, THEME, WALLPAPERS_DIR, ensure_directories
 from .extractor import ExtractionResult, extract_from_local_file, extract_from_url
 from .history import add_history_entry, delete_history_entry, load_history
 from .http_client import http_get
@@ -35,7 +35,7 @@ from .live_wallpaper import (
 from .taskbar_tint import apply_translucent_taskbar, extract_taskbar_color, reset_translucent_taskbar
 from .updater import DesktopUpdateInfo, check_for_update, cleanup_old_updates, download_and_apply_update
 from .wallpaper import apply_wallpaper, get_physical_screen_size, save_lossless_png
-from .web_discover import DiscoverItem, search_discover
+from .web_discover import DiscoverItem, fetch_trending_themes, search_discover
 
 try:
     import winsound  # type: ignore
@@ -201,7 +201,7 @@ class ApexWallApp(_BaseCTk):
         self._refresh_library()
         self._update_hud_telemetry()
 
-        self.after(250, lambda: self._run_discover_search(""))
+        self.after(250, self._init_daily_refresh)
         self.after(600, self._animate_hud_pulse)
         self.after(900, self._init_taskbar_sync)
         self.after(1500, self._check_background_update)
@@ -294,6 +294,61 @@ class ApexWallApp(_BaseCTk):
                 self.after(0, lambda: self.log("WARN", f"Background update failed: {exc}"))
 
         threading.Thread(target=_worker, daemon=True).start()
+
+    def _render_discover_chips(self, tags: list[str]) -> None:
+        for w in self.chips_row.winfo_children():
+            w.destroy()
+        for tag in tags:
+            q = "" if tag == "TRENDING" else tag.lower()
+            chip_btn = ctk.CTkButton(
+                self.chips_row,
+                text=tag,
+                width=72,
+                height=24,
+                corner_radius=12,
+                fg_color=THEME["bg_card"],
+                hover_color=THEME["bg_card_hover"],
+                border_width=1,
+                border_color=THEME["border_glass"],
+                font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
+                command=lambda query=q: self._quick_discover(query),
+            )
+            self._bind_hover_glow(chip_btn, THEME["border_glass"], THEME["accent_cyan"])
+            chip_btn.pack(side="left", padx=(0, 4))
+
+    def _init_daily_refresh(self) -> None:
+        """Auto-refresh Trending wallpapers & live trending themes once per day."""
+        self._check_daily_refresh(initial=True)
+        threading.Thread(
+            target=lambda: self.after(0, lambda t=fetch_trending_themes(): self._render_discover_chips(t)),
+            daemon=True,
+        ).start()
+
+    def _check_daily_refresh(self, initial: bool = False) -> None:
+        today = datetime.now().strftime("%Y-%m-%d")
+        state_file = APPDATA_ROOT / "daily_state.json"
+        last_day = ""
+        try:
+            if state_file.exists():
+                last_day = json.loads(state_file.read_text(encoding="utf-8")).get("last_refresh_day", "")
+        except Exception:
+            last_day = ""
+
+        if last_day != today:
+            try:
+                state_file.write_text(json.dumps({"last_refresh_day": today}), encoding="utf-8")
+            except Exception:
+                pass
+            self._seen_discover_urls.clear()
+            self._seen_live_urls.clear()
+            self.log("INFO", f"Daily Trending refresh active for {today}.")
+            if not initial:
+                self._run_discover_search(self.discover_entry.get())
+                if self._live_initialized:
+                    self._run_live_search(self.live_entry.get())
+        if initial:
+            self._run_discover_search("")
+        self.after(3600_000, lambda: self._check_daily_refresh(initial=False))
 
     def _bind_hover_glow(self, widget: ctk.CTkFrame | ctk.CTkButton, normal_border: str, glow_border: str) -> None:
         widget.bind("<Enter>", lambda _e: widget.configure(border_color=glow_border), add="+")
@@ -1032,25 +1087,9 @@ class ApexWallApp(_BaseCTk):
         reload_btn.grid(row=0, column=4)
         self._bind_hover_glow(reload_btn, THEME["accent_violet"], THEME["accent_cyan"])
 
-        chips_row = ctk.CTkFrame(self.tab_discover, fg_color="transparent")
-        chips_row.grid(row=1, column=0, sticky="ew", pady=(0, 6))
-        for tag in ("TRENDING", "AMOLED", "CYBERPUNK", "SPACE", "MINIMAL", "NATURE", "ABSTRACT", "CARS"):
-            q = "" if tag == "TRENDING" else tag.lower()
-            chip_btn = ctk.CTkButton(
-                chips_row,
-                text=tag,
-                width=72,
-                height=24,
-                corner_radius=12,
-                fg_color=THEME["bg_card"],
-                hover_color=THEME["bg_card_hover"],
-                border_width=1,
-                border_color=THEME["border_glass"],
-                font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
-                command=lambda query=q: self._quick_discover(query),
-            )
-            self._bind_hover_glow(chip_btn, THEME["border_glass"], THEME["accent_cyan"])
-            chip_btn.pack(side="left", padx=(0, 4))
+        self.chips_row = ctk.CTkFrame(self.tab_discover, fg_color="transparent")
+        self.chips_row.grid(row=1, column=0, sticky="ew", pady=(0, 6))
+        self._render_discover_chips(["TRENDING", "AMOLED", "CYBERPUNK", "SPACE", "MINIMAL", "NATURE", "ABSTRACT", "CARS"])
 
         self.discover_scroll = ctk.CTkScrollableFrame(self.tab_discover, fg_color="transparent")
         self.discover_scroll.grid(row=2, column=0, sticky="nsew")
@@ -1176,6 +1215,7 @@ class ApexWallApp(_BaseCTk):
         if not append:
             if not preserve_page:
                 self.live_page = 1
+                self._seen_live_urls.clear()
             for widget in self.live_scroll.winfo_children():
                 widget.destroy()
             self.live_thumbs.clear()
@@ -1449,6 +1489,7 @@ class ApexWallApp(_BaseCTk):
         if not append:
             if not preserve_page:
                 self.discover_page = 1
+                self._seen_discover_urls.clear()
             for widget in self.discover_scroll.winfo_children():
                 widget.destroy()
             self.discover_thumbs.clear()
