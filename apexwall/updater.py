@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -117,6 +118,10 @@ def download_and_apply_update(
         swap_bat.write_text(
             "@echo off\r\n"
             "setlocal\r\n"
+            'set "_MEIPASS2="\r\n'
+            'set "_PYI_APPLICATION_HOME_DIR="\r\n'
+            'set "_PYI_PARENT_PROCESS_LEVEL="\r\n'
+            'set "_PYI_ARCHIVE_FILE="\r\n'
             "set /a tries=0\r\n"
             ":waitloop\r\n"
             "ping 127.0.0.1 -n 2 >nul\r\n"
@@ -126,13 +131,25 @@ def download_and_apply_update(
             "  if %tries% lss 20 goto waitloop\r\n"
             ")\r\n"
             f'move /y "{staged_exe}" "{current_exe}" >nul 2>&1\r\n'
+            "ping 127.0.0.1 -n 2 >nul\r\n"
             f'if exist "{current_exe}" start "" "{current_exe}"\r\n'
             'del "%~f0" >nul 2>&1\r\n',
             encoding="utf-8",
         )
+        clean_env = os.environ.copy()
+        for pyi_var in (
+            "_MEIPASS2",
+            "_PYI_APPLICATION_HOME_DIR",
+            "_PYI_PARENT_PROCESS_LEVEL",
+            "_PYI_ARCHIVE_FILE",
+            "TCL_LIBRARY",
+            "TK_LIBRARY",
+        ):
+            clean_env.pop(pyi_var, None)
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
         subprocess.Popen(
             ["cmd", "/c", str(swap_bat)],
+            env=clean_env,
             creationflags=creationflags,
             close_fds=True,
         )
