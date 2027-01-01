@@ -1036,9 +1036,8 @@ class ApexWallApp(_BaseCTk):
             font=ctk.CTkFont(family=self.font_mono, size=12),
         )
         self.discover_entry.grid(row=0, column=1, sticky="ew", padx=(0, 6))
-        self.discover_entry.bind("<Return>", lambda _e: self._run_discover_search(self.discover_entry.get()))
-        self.discover_entry.bind("<FocusIn>", lambda _e: self.discover_entry.configure(border_color=THEME["accent_cyan"]))
-        self.discover_entry.bind("<FocusOut>", lambda _e: self.discover_entry.configure(border_color=THEME["border_glass"]))
+        self.discover_entry.bind("<Return>", lambda _e: (self._run_discover_search(self.discover_entry.get()), "break")[1])
+        self.discover_entry._canvas.bind("<Button-1>", lambda _e: self.after_idle(lambda: self.discover_entry._entry.focus_set()), add="+")
 
         sw, sh = get_physical_screen_size()
         self._auto_fit_label = f"Auto Fit ({sw}×{sh})"
@@ -1115,9 +1114,8 @@ class ApexWallApp(_BaseCTk):
             font=ctk.CTkFont(family=self.font_mono, size=12),
         )
         self.live_entry.grid(row=0, column=0, sticky="ew", padx=(0, 6))
-        self.live_entry.bind("<Return>", lambda _e: self._run_live_search(self.live_entry.get()))
-        self.live_entry.bind("<FocusIn>", lambda _e: self.live_entry.configure(border_color=THEME["accent_magenta"]))
-        self.live_entry.bind("<FocusOut>", lambda _e: self.live_entry.configure(border_color=THEME["border_glass"]))
+        self.live_entry.bind("<Return>", lambda _e: (self._run_live_search(self.live_entry.get()), "break")[1])
+        self.live_entry._canvas.bind("<Button-1>", lambda _e: self.after_idle(lambda: self.live_entry._entry.focus_set()), add="+")
 
         ctk.CTkButton(
             search_row,
@@ -1216,6 +1214,12 @@ class ApexWallApp(_BaseCTk):
             if not preserve_page:
                 self.live_page = 1
                 self._seen_live_urls.clear()
+            if getattr(self, "_live_bar", None) is not None:
+                try:
+                    self._live_bar.stop()
+                except Exception:
+                    pass
+                self._live_bar = None
             for widget in self.live_scroll.winfo_children():
                 widget.destroy()
             self.live_thumbs.clear()
@@ -1226,7 +1230,7 @@ class ApexWallApp(_BaseCTk):
                 text_color=THEME["accent_magenta"],
                 font=ctk.CTkFont(family=self.font_mono, size=12, weight="bold"),
             ).grid(row=0, column=0, columnspan=3, pady=(36, 10))
-            live_bar = ctk.CTkProgressBar(
+            self._live_bar = ctk.CTkProgressBar(
                 self.live_scroll,
                 mode="indeterminate",
                 width=280,
@@ -1235,8 +1239,10 @@ class ApexWallApp(_BaseCTk):
                 fg_color=THEME["bg_input"],
                 progress_color=THEME["accent_magenta"],
             )
-            live_bar.grid(row=1, column=0, columnspan=3, pady=(0, 32))
-            live_bar.start()
+            self._live_bar.grid(row=1, column=0, columnspan=3, pady=(0, 32))
+            self._live_bar.start()
+            self.live_entry.configure(state="normal")
+            self.after_idle(lambda: self.live_entry._entry.focus_set())
         else:
             self.live_page += 1
             if self._live_load_more_btn:
@@ -1290,6 +1296,12 @@ class ApexWallApp(_BaseCTk):
             self._live_load_more_btn = None
 
         if not append:
+            if getattr(self, "_live_bar", None) is not None:
+                try:
+                    self._live_bar.stop()
+                except Exception:
+                    pass
+                self._live_bar = None
             for widget in self.live_scroll.winfo_children():
                 widget.destroy()
             self.live_thumbs.clear()
@@ -1490,6 +1502,12 @@ class ApexWallApp(_BaseCTk):
             if not preserve_page:
                 self.discover_page = 1
                 self._seen_discover_urls.clear()
+            if getattr(self, "_disc_bar", None) is not None:
+                try:
+                    self._disc_bar.stop()
+                except Exception:
+                    pass
+                self._disc_bar = None
             for widget in self.discover_scroll.winfo_children():
                 widget.destroy()
             self.discover_thumbs.clear()
@@ -1500,7 +1518,7 @@ class ApexWallApp(_BaseCTk):
                 text_color=THEME["accent_cyan"],
                 font=ctk.CTkFont(family=self.font_mono, size=12, weight="bold"),
             ).grid(row=0, column=0, columnspan=3, pady=(36, 10))
-            disc_bar = ctk.CTkProgressBar(
+            self._disc_bar = ctk.CTkProgressBar(
                 self.discover_scroll,
                 mode="indeterminate",
                 width=280,
@@ -1509,8 +1527,10 @@ class ApexWallApp(_BaseCTk):
                 fg_color=THEME["bg_input"],
                 progress_color=THEME["accent_cyan"],
             )
-            disc_bar.grid(row=1, column=0, columnspan=3, pady=(0, 32))
-            disc_bar.start()
+            self._disc_bar.grid(row=1, column=0, columnspan=3, pady=(0, 32))
+            self._disc_bar.start()
+            self.discover_entry.configure(state="normal")
+            self.after_idle(lambda: self.discover_entry._entry.focus_set())
         else:
             self.discover_page += 1
             if self._discover_load_more_btn:
@@ -1582,6 +1602,12 @@ class ApexWallApp(_BaseCTk):
             self._discover_load_more_btn = None
 
         if not append:
+            if getattr(self, "_disc_bar", None) is not None:
+                try:
+                    self._disc_bar.stop()
+                except Exception:
+                    pass
+                self._disc_bar = None
             for widget in self.discover_scroll.winfo_children():
                 widget.destroy()
             self.discover_thumbs.clear()
