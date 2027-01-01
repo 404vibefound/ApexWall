@@ -822,7 +822,7 @@
         <div>
           <div class="kicker">
             <span class="kicker-dot"></span>
-            <span>WIN v2.4.2 · ANDROID v2.4.2 · LIQUID GLASS</span>
+            <span id="hero-version">WIN v2.4.3 · ANDROID v2.4.2 · LIQUID GLASS</span>
           </div>
           <h1>RAW 4K WALLPAPERS.<br /><span class="accent">ZERO COMPRESSION.</span></h1>
           <p class="hero-copy">
@@ -844,11 +844,11 @@
         <aside class="spec-ledger">
           <div class="spec-row">
             <span class="spec-k">Desktop Build</span>
-            <span class="spec-v">Windows 10 / 11 (v2.4.2 .exe)</span>
+            <span class="spec-v" id="spec-win-ver">Windows 10 / 11 (v2.4.3 .exe)</span>
           </div>
           <div class="spec-row">
             <span class="spec-k">Mobile Build</span>
-            <span class="spec-v hot">Android 8.0+ (v2.4.2 .apk)</span>
+            <span class="spec-v hot" id="spec-apk-ver">Android 8.0+ (v2.4.2 .apk)</span>
           </div>
           <div class="spec-row">
             <span class="spec-k">Static Pipeline</span>
@@ -938,7 +938,7 @@
       <div class="platform-grid">
         <div class="platform-box">
           <div>
-            <div class="platform-tag">DESKTOP // PORTABLE EXE</div>
+            <div class="platform-tag" id="card-win-tag">DESKTOP // v2.4.3 PORTABLE EXE</div>
             <h3>ApexWall for Windows</h3>
             <p style="color:var(--muted);font-size:0.95rem;">Runs standalone on Windows 10 and 11. Auto-detects 16:9, 16:10, and ultrawide monitors, clears the taskbar, and sets 4K static or live video wallpapers.</p>
             <ul>
@@ -956,7 +956,7 @@
 
         <div class="platform-box">
           <div>
-            <div class="platform-tag">MOBILE // v2.4.2 SIGNED APK</div>
+            <div class="platform-tag" id="card-apk-tag">MOBILE // v2.4.2 SIGNED APK</div>
             <h3>ApexWall for Android</h3>
             <p style="color:var(--muted);font-size:0.95rem;">Native Android app with an iOS-inspired Liquid Glass interface, direct Pinterest 4K search, and automatic background updates.</p>
             <ul>
@@ -1111,6 +1111,25 @@
       });
     }, { threshold: 0.12 });
     document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+    // Auto-sync live release version from GitHub Releases API on every visit
+    fetch('https://api.github.com/repos/404vibefound/ApexWall/releases/latest')
+      .then(r => r.ok ? r.json() : null)
+      .then(rel => {
+        if (!rel || !rel.tag_name) return;
+        const ver = rel.tag_name.replace(/^v/i, '');
+        const heroVer = document.getElementById('hero-version');
+        const specWin = document.getElementById('spec-win-ver');
+        const specApk = document.getElementById('spec-apk-ver');
+        const cardWin = document.getElementById('card-win-tag');
+        const cardApk = document.getElementById('card-apk-tag');
+        if (heroVer) heroVer.textContent = `LATEST v${ver} · WINDOWS & ANDROID · LIQUID GLASS`;
+        if (specWin) specWin.textContent = `Windows 10 / 11 (v${ver} .exe)`;
+        if (specApk) specApk.textContent = `Android 8.0+ (v${ver} .apk)`;
+        if (cardWin) cardWin.textContent = `DESKTOP // v${ver} PORTABLE EXE`;
+        if (cardApk) cardApk.textContent = `MOBILE // v${ver} SIGNED APK`;
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>
