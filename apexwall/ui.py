@@ -950,17 +950,16 @@ class ApexWallApp(_BaseCTk):
             variable=self.discover_source_var,
             values=[
                 "All Sources",
-                "Live Videos (4K)",
+                "Wallhaven",
+                "Pinterest",
                 "Alpha Coders",
                 "WallpapersDen",
                 "4KWallpapers",
                 "HDQWalls",
                 "UHDpaper",
-                "Wallhaven",
-                "Pinterest",
-                "Web Search (All Sites)",
                 "ArtStation",
                 "NASA Space",
+                "Web Search (All Sites)",
             ],
             width=150,
             height=34,
@@ -1035,38 +1034,22 @@ class ApexWallApp(_BaseCTk):
 
         chips_row = ctk.CTkFrame(self.tab_discover, fg_color="transparent")
         chips_row.grid(row=1, column=0, sticky="ew", pady=(0, 6))
-        for tag in ("TRENDING", "LIVE 4K", "CYBERPUNK", "SPACE", "MINIMAL", "NATURE", "ABSTRACT", "CARS", "ANIME"):
-            if tag == "LIVE 4K":
-                chip_btn = ctk.CTkButton(
-                    chips_row,
-                    text=tag,
-                    width=68,
-                    height=24,
-                    corner_radius=2,
-                    fg_color="#230E18",
-                    hover_color=THEME["accent_magenta"],
-                    border_width=1,
-                    border_color=THEME["accent_magenta"],
-                    text_color=THEME["accent_cyan"],
-                    font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
-                    command=self._quick_live_discover,
-                )
-            else:
-                q = "" if tag == "TRENDING" else tag.lower()
-                chip_btn = ctk.CTkButton(
-                    chips_row,
-                    text=tag,
-                    width=68,
-                    height=24,
-                    corner_radius=2,
-                    fg_color=THEME["bg_card"],
-                    hover_color=THEME["bg_card_hover"],
-                    border_width=1,
-                    border_color=THEME["border_glass"],
-                    font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
-                    command=lambda query=q: self._quick_discover(query),
-                )
-                self._bind_hover_glow(chip_btn, THEME["border_glass"], THEME["accent_cyan"])
+        for tag in ("TRENDING", "AMOLED", "CYBERPUNK", "SPACE", "MINIMAL", "NATURE", "ABSTRACT", "CARS"):
+            q = "" if tag == "TRENDING" else tag.lower()
+            chip_btn = ctk.CTkButton(
+                chips_row,
+                text=tag,
+                width=72,
+                height=24,
+                corner_radius=12,
+                fg_color=THEME["bg_card"],
+                hover_color=THEME["bg_card_hover"],
+                border_width=1,
+                border_color=THEME["border_glass"],
+                font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
+                command=lambda query=q: self._quick_discover(query),
+            )
+            self._bind_hover_glow(chip_btn, THEME["border_glass"], THEME["accent_cyan"])
             chip_btn.pack(side="left", padx=(0, 4))
 
         self.discover_scroll = ctk.CTkScrollableFrame(self.tab_discover, fg_color="transparent")

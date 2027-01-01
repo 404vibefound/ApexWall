@@ -260,6 +260,9 @@ def fetch_bing_web_wallpapers(query: str = "", page: int = 1, min_res: str = "19
         title = (meta.get("t") or "Web Wallpaper").strip()
         if not murl or not turl:
             continue
+        low_m = murl.lower()
+        if any(v in low_m for v in (".mp4", ".webm", "motionbgs", "moewalls", "lullpane", "mixkit", "youtube", "tiktok")):
+            continue
         items.append(
             DiscoverItem(
                 title=title[:48],
@@ -949,16 +952,15 @@ def search_discover(
     if source == "NASA Space":
         return [it for it in fetch_nasa(query=query, page=page) if not _is_blocked_item(it, allow_anime)]
 
-    # Default: "All Sources" parallel fan-out across all top-tier landscape wallpaper sites
+    # Default: "All Sources" parallel fan-out across clean static 4K landscape wallpaper archives (no live/Bing clutter)
     tasks = [
+        lambda: fetch_wallhaven(query=query, page=page, min_res=min_res, ratios=ratios),
+        lambda: fetch_pinterest_wallpapers(query=query, page=page),
         lambda: fetch_alphacoders(query=query, page=page),
         lambda: fetch_wallpapersden(query=query, page=page),
         lambda: fetch_4kwallpapers(query=query, page=page),
         lambda: fetch_hdqwalls(query=query, page=page),
-        lambda: fetch_wallhaven(query=query, page=page, min_res=min_res, ratios=ratios),
         lambda: fetch_uhdpaper(query=query, page=page),
-        lambda: fetch_pinterest_wallpapers(query=query, page=page),
-        lambda: fetch_bing_web_wallpapers(query=query, page=page, min_res=min_res),
         lambda: fetch_artstation(query=query, page=page),
     ]
     if any(k in query.lower() for k in ("space", "nebula", "galaxy", "planet", "moon", "earth", "cosmos")):
