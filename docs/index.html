@@ -778,7 +778,7 @@
         <div>
           <div class="kicker">
             <span class="kicker-dot"></span>
-            <span>WIN v2.0.1 · ANDROID v2.3.4 · LIQUID GLASS</span>
+            <span>WIN v2.4.2 · ANDROID v2.4.2 · LIQUID GLASS</span>
           </div>
           <h1>RAW 4K WALLPAPERS.<br /><span class="accent">ZERO COMPRESSION.</span></h1>
           <p class="hero-copy">
@@ -800,11 +800,11 @@
         <aside class="spec-ledger">
           <div class="spec-row">
             <span class="spec-k">Desktop Build</span>
-            <span class="spec-v">Windows 10 / 11 (.exe)</span>
+            <span class="spec-v">Windows 10 / 11 (v2.4.2 .exe)</span>
           </div>
           <div class="spec-row">
             <span class="spec-k">Mobile Build</span>
-            <span class="spec-v hot">Android 8.0+ (v2.3.4 .apk)</span>
+            <span class="spec-v hot">Android 8.0+ (v2.4.2 .apk)</span>
           </div>
           <div class="spec-row">
             <span class="spec-k">Static Pipeline</span>
@@ -860,15 +860,15 @@
           <div class="feature-item">
             <div class="feature-num">01</div>
             <div>
-              <h3>Lossless PNG Pipeline</h3>
-              <p>Sets Windows <code>JPEGImportQuality=100</code> and writes uncompressed PNGs directly to disk. On Android, center-crops to your physical panel pixels at 100% PNG quality.</p>
+              <h3>Lossless PNG Quality</h3>
+              <p>Saves and applies uncompressed PNGs tailored to your exact display resolution—no blurry OS re-compression.</p>
             </div>
           </div>
           <div class="feature-item">
             <div class="feature-num">02</div>
             <div>
               <h3>Direct Pinterest &amp; 4K Search</h3>
-              <p>Queries Pinterest's live search API, Wallhaven, WallpapersCraft, 4KWallpapers, and HDQWalls in parallel—filtering out low-res uploads, watermarks, and wrong aspect ratios.</p>
+              <p>Searches Pinterest, Wallhaven, WallpapersCraft, and 4K archives at once—filtering out low-res images, watermarks, and wrong orientations.</p>
             </div>
           </div>
           <div class="feature-item">
@@ -912,9 +912,9 @@
 
         <div class="platform-box">
           <div>
-            <div class="platform-tag">MOBILE // v2.3.4 SIGNED APK</div>
+            <div class="platform-tag">MOBILE // v2.4.2 SIGNED APK</div>
             <h3>ApexWall for Android</h3>
-            <p style="color:var(--muted);font-size:0.95rem;">Native Kotlin + Compose app with an iOS-inspired Liquid Glass interface, direct Pinterest 4K search, and standalone background updates.</p>
+            <p style="color:var(--muted);font-size:0.95rem;">Native Android app with an iOS-inspired Liquid Glass interface, direct Pinterest 4K search, and automatic background updates.</p>
             <ul>
               <li><span>Aspect Filter</span><strong>Strict Vertical 9:16 / 20:9</strong></li>
               <li><span>Targets</span><strong>Home, Lock, or Both</strong></li>
@@ -949,32 +949,14 @@
 
     const STAGE = {
       windows: {
-        status: 'APEXWALL // ENGINE v2 · 1920×1200 (16:10) · CLEAR TASKBAR',
+        status: 'APEXWALL DESKTOP v2.4.2 · 1920×1200 · CLEAR TASKBAR',
         html: `
-          <div class="app-win">
-            <div class="app-win-hud">
-              <div><span class="app-win-dot"></span><strong>APEXWALL // ENGINE v2</strong> · SYSTEM READY</div>
-              <div>MONITOR: 1920×1200 (16:10) · VAULT: 48 PNG · CLEAR TB: ON</div>
-            </div>
-            <div class="app-win-cmd">
-              <div class="app-win-input">TARGET URL // DROP ZONE — Paste any URL or search 4K archives...</div>
-              <div class="app-win-btn">EXTRACT &amp; IGNITE</div>
-            </div>
-            <div class="app-win-nav">
-              <span class="on">Web Discover</span>
-              <span>Live Loops</span>
-              <span>URL Extractor</span>
-              <span>Local Vault</span>
-            </div>
-            <div class="app-win-grid">
-              <div class="w-card"><div class="w-thumb">${ART.a}<span class="w-res">3840×2160 · WALLHAVEN PNG</span></div><div class="w-meta"><span>Alpine Dusk</span><span class="w-act">Deploy</span></div></div>
-              <div class="w-card"><div class="w-thumb">${ART.b}<span class="w-res">3840×2400 · 4KWALLPAPERS</span></div><div class="w-meta"><span>Monolith Grid</span><span class="w-act">Deploy</span></div></div>
-              <div class="w-card"><div class="w-thumb">${ART.c}<span class="w-res">5120×2880 · UNSPLASH RAW</span></div><div class="w-meta"><span>Solar Orbit</span><span class="w-act">Deploy</span></div></div>
-            </div>
+          <div style="border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,0.16);background:#060913;">
+            <img src="assets/desktop_preview.png" alt="ApexWall Windows Liquid Glass Studio v2.4.2" style="width:100%;height:auto;display:block;" />
           </div>`
       },
       android: {
-        status: 'ANDROID v2.3.1 · 1080×2400 · PINTEREST + WALLHAVEN 4K',
+        status: 'ANDROID v2.4.2 · PORTRAIT 2K/4K · LIQUID GLASS',
         html: `
           <div class="app-android-split">
             <div class="phone-frame">
@@ -992,15 +974,15 @@
             <div class="phone-sheet-preview">
               <div>
                 <div class="platform-tag">FULLSCREEN PREVIEW // 4K ORIGINAL</div>
-                <h3 style="font-family:'Syne',sans-serif;font-size:1.45rem;margin-bottom:8px;">iOS-Style Lock Clock &amp; Lossless Sheet</h3>
-                <p style="color:var(--muted);font-size:0.9rem;">Every card decodes at 720×1280 in the grid and resolves the full Size.ORIGINAL asset on tap. Toggle the 9:41 lock clock preview before applying.</p>
+                <h3 style="font-family:'Syne',sans-serif;font-size:1.45rem;margin-bottom:8px;">Lock Clock Preview &amp; Lossless Apply</h3>
+                <p style="color:var(--muted);font-size:0.9rem;">Tap any wallpaper for a full-resolution preview, toggle the lock screen clock overlay, and apply directly to Home, Lock, or Both.</p>
               </div>
-              <div style="border:1px solid var(--border);background:#141416;padding:16px;">
+              <div style="border-radius:16px;border:1px solid rgba(255,255,255,0.14);background:rgba(16,23,38,0.72);padding:16px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                  <strong style="font-size:0.92rem;">AMOLED Monolith #402</strong>
-                  <span class="mono" style="font-size:0.72rem;color:var(--accent);">4K 2304×4096</span>
+                  <strong style="font-size:0.92rem;">AMOLED Monolith</strong>
+                  <span class="mono" style="font-size:0.72rem;color:var(--ice);">4K 2304×4096</span>
                 </div>
-                <div class="mono" style="font-size:0.72rem;color:var(--muted);">Pinterest · Fit 1080×2400 · Uncompressed PNG</div>
+                <div class="mono" style="font-size:0.72rem;color:var(--muted);">Uncompressed PNG · Exact Screen Fit</div>
                 <div class="sheet-actions">
                   <div class="sheet-btn">Home</div>
                   <div class="sheet-btn">Lock</div>
@@ -1011,7 +993,7 @@
           </div>`
       },
       live: {
-        status: 'REAL-CAMERA MP4 LOOPS · 16 MIXKIT CATEGORIES · ZERO AI',
+        status: 'REAL-CAMERA LIVE LOOPS · PORTRAIT & LANDSCAPE',
         html: `
           <div class="app-android-split">
             <div class="phone-frame">
@@ -1028,33 +1010,33 @@
             </div>
             <div class="phone-sheet-preview">
               <div>
-                <div class="platform-tag">LIVE VIDEO ENGINE // WINDOWS &amp; ANDROID</div>
-                <h3 style="font-family:'Syne',sans-serif;font-size:1.45rem;margin-bottom:8px;">Real Footage. Strict Aspect Ratio.</h3>
-                <p style="color:var(--muted);font-size:0.9rem;">On Android, every MP4 thumbnail header is checked via inJustDecodeBounds (height &gt; width × 1.15) across 16 real-camera Mixkit categories. On Windows, loops deploy directly to Lively Wallpaper CLI.</p>
+                <div class="platform-tag">LIVE VIDEO WALLPAPERS</div>
+                <h3 style="font-family:'Syne',sans-serif;font-size:1.45rem;margin-bottom:8px;">Real Footage. Zero Watermarks.</h3>
+                <p style="color:var(--muted);font-size:0.9rem;">Browse real-camera dark ambient loops across Night, Rain, Smoke, Space, and Ocean categories—strictly matched to your screen orientation.</p>
               </div>
-              <div style="border:1px solid var(--border);background:#141416;padding:16px;">
-                <div class="mono" style="font-size:0.76rem;color:var(--ink);margin-bottom:6px;">ACTIVE SERVICE: ApexLiveWallpaperService</div>
-                <div class="mono" style="font-size:0.72rem;color:var(--muted);">Codec: H.264 1080×1920 · Center-Cropped MediaPlayer · Zero Watermarks</div>
+              <div style="border-radius:16px;border:1px solid rgba(255,255,255,0.14);background:rgba(16,23,38,0.72);padding:16px;">
+                <div class="mono" style="font-size:0.76rem;color:var(--ink);margin-bottom:6px;">Windows &amp; Android Live Support</div>
+                <div class="mono" style="font-size:0.72rem;color:var(--muted);">Smooth looping MP4 playback with one-tap Home &amp; Lock apply</div>
               </div>
             </div>
           </div>`
       },
       url: {
-        status: 'SMART URL EXTRACTOR · RESOLVES /originals/ · STRIPS ?w= & ?q=',
+        status: 'SMART URL EXTRACTOR · ORIGINAL RESOLUTION',
         html: `
           <div class="app-win">
             <div class="app-win-hud">
-              <div><span class="app-win-dot"></span><strong>SMART EXTRACTOR</strong> · DIRECT PIPELINE</div>
-              <div>STRIPPED: ?w=, ?q=, ?auto=compress · HEAD VERIFIED</div>
+              <div><span class="app-win-dot"></span><strong>SMART EXTRACTOR</strong> · DIRECT DOWNLOAD</div>
+              <div>PASTE ANY PAGE OR IMAGE LINK</div>
             </div>
             <div class="app-win-cmd">
-              <div class="app-win-input">https://www.pinterest.com/pin/938756482795/ → i.pinimg.com/originals/...png</div>
+              <div class="app-win-input">Paste any Pinterest, Wallhaven, or image link...</div>
               <div class="app-win-btn">EXTRACT ORIGINAL 4K</div>
             </div>
             <div class="app-win-grid">
-              <div class="w-card"><div class="w-thumb">${ART.a}<span class="w-res">STEP 1 · PARSE</span></div><div class="w-meta"><span>HTML / JSON Probe</span><span class="w-act">OK</span></div></div>
-              <div class="w-card"><div class="w-thumb">${ART.b}<span class="w-res">STEP 2 · HEAD</span></div><div class="w-meta"><span>Verify .png / .jpg</span><span class="w-act">4K</span></div></div>
-              <div class="w-card"><div class="w-thumb">${ART.c}<span class="w-res">STEP 3 · APPLY</span></div><div class="w-meta"><span>100% Lossless PNG</span><span class="w-act">SET</span></div></div>
+              <div class="w-card"><div class="w-thumb">${ART.a}<span class="w-res">1 · FIND</span></div><div class="w-meta"><span>Locates Full File</span><span class="w-act">4K</span></div></div>
+              <div class="w-card"><div class="w-thumb">${ART.b}<span class="w-res">2 · FIT</span></div><div class="w-meta"><span>Matches Your Screen</span><span class="w-act">PNG</span></div></div>
+              <div class="w-card"><div class="w-thumb">${ART.c}<span class="w-res">3 · APPLY</span></div><div class="w-meta"><span>Sets Wallpaper</span><span class="w-act">DONE</span></div></div>
             </div>
           </div>`
       }

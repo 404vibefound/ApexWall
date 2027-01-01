@@ -1199,10 +1199,21 @@ class ApexWallApp(_BaseCTk):
             self.live_scroll._parent_canvas.yview_moveto(0.0)
             ctk.CTkLabel(
                 self.live_scroll,
-                text=f"SCANNING 4K LIVE LOOPS (PAGE {self.live_page})...",
+                text=f"SEARCHING 4K LIVE LOOPS (PAGE {self.live_page})...",
                 text_color=THEME["accent_magenta"],
                 font=ctk.CTkFont(family=self.font_mono, size=12, weight="bold"),
-            ).grid(row=0, column=0, columnspan=3, pady=40)
+            ).grid(row=0, column=0, columnspan=3, pady=(36, 10))
+            live_bar = ctk.CTkProgressBar(
+                self.live_scroll,
+                mode="indeterminate",
+                width=280,
+                height=6,
+                corner_radius=3,
+                fg_color=THEME["bg_input"],
+                progress_color=THEME["accent_magenta"],
+            )
+            live_bar.grid(row=1, column=0, columnspan=3, pady=(0, 32))
+            live_bar.start()
         else:
             self.live_page += 1
             if self._live_load_more_btn:
@@ -1459,10 +1470,21 @@ class ApexWallApp(_BaseCTk):
             self.discover_scroll._parent_canvas.yview_moveto(0.0)
             ctk.CTkLabel(
                 self.discover_scroll,
-                text=f"SCANNING {source.upper()} (PAGE {self.discover_page})...",
+                text=f"SEARCHING {source.upper()} (PAGE {self.discover_page})...",
                 text_color=THEME["accent_cyan"],
                 font=ctk.CTkFont(family=self.font_mono, size=12, weight="bold"),
-            ).grid(row=0, column=0, columnspan=3, pady=40)
+            ).grid(row=0, column=0, columnspan=3, pady=(36, 10))
+            disc_bar = ctk.CTkProgressBar(
+                self.discover_scroll,
+                mode="indeterminate",
+                width=280,
+                height=6,
+                corner_radius=3,
+                fg_color=THEME["bg_input"],
+                progress_color=THEME["accent_cyan"],
+            )
+            disc_bar.grid(row=1, column=0, columnspan=3, pady=(0, 32))
+            disc_bar.start()
         else:
             self.discover_page += 1
             if self._discover_load_more_btn:
