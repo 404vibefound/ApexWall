@@ -69,6 +69,7 @@
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { max-width: 100%; overflow-x: hidden; }
     html { scroll-behavior: smooth; background: var(--bg); color: var(--ink); }
 
     body {
@@ -743,6 +744,9 @@
       color: #FFFFFF;
       font-weight: 700;
     }
+    .hero-grid > *, .split-grid > *, .platform-grid > *, .app-android-split > *, .app-win-grid > * {
+      min-width: 0;
+    }
     @media (max-width: 920px) {
       .hero-grid, .split-grid, .platform-grid, .app-win-grid, .app-android-split {
         grid-template-columns: 1fr;
@@ -752,41 +756,44 @@
       .topbar { margin: 10px 14px 0; }
     }
     @media (max-width: 640px) {
-      .wrap { padding: 0 16px; }
-      .topbar { top: 8px; margin: 8px 12px 0; }
-      .topbar-inner { height: 52px; padding: 0 14px; }
-      .hero { padding: 36px 0 40px; }
-      .hero-grid { gap: 28px; }
-      .kicker { font-size: 0.66rem; padding: 5px 11px; margin-bottom: 16px; }
-      .hero h1 { font-size: clamp(2.1rem, 9.5vw, 2.75rem); margin-bottom: 16px; }
-      .hero-copy { font-size: 0.96rem; margin-bottom: 22px; }
-      .cta-row { flex-direction: column; gap: 10px; }
-      .cta-row .btn { width: 100%; justify-content: center; padding: 14px 18px; }
-      .spec-row { padding: 12px 16px; }
-      .spec-k { font-size: 0.68rem; }
-      .spec-v { font-size: 0.76rem; }
-      .stage-section, .split-section, .platforms { padding: 44px 0; }
-      .stage-head { gap: 14px; margin-bottom: 16px; }
-      .stage-title { font-size: 1.35rem; }
+      .wrap { padding: 0 14px; width: 100%; }
+      .topbar { top: 8px; margin: 8px 12px 0; width: calc(100% - 24px); }
+      .topbar-inner { height: 50px; padding: 0 12px; width: 100%; }
+      .hero { padding: 28px 0 36px; }
+      .hero-grid { gap: 24px; }
+      .kicker { font-size: 0.64rem; padding: 5px 10px; margin-bottom: 14px; max-width: 100%; }
+      .hero h1 { font-size: clamp(1.62rem, 7.2vw, 2.25rem); line-height: 1.02; margin-bottom: 14px; overflow-wrap: break-word; }
+      .hero-copy { font-size: 0.94rem; margin-bottom: 20px; }
+      .cta-row { flex-direction: column; gap: 10px; width: 100%; }
+      .cta-row .btn { width: 100%; justify-content: center; padding: 13px 16px; }
+      .spec-ledger { width: 100%; }
+      .spec-row { padding: 11px 14px; flex-wrap: wrap; }
+      .spec-k { font-size: 0.66rem; }
+      .spec-v { font-size: 0.74rem; text-align: left; }
+      .stage-section, .split-section, .platforms { padding: 38px 0; }
+      .stage-head { gap: 12px; margin-bottom: 14px; }
+      .stage-title { font-size: 1.25rem; }
       .stage-tabs {
         width: 100%;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        border-radius: 16px;
+        padding: 4px;
       }
-      .stage-tabs::-webkit-scrollbar { display: none; }
-      .stage-tab { flex: 0 0 auto; white-space: nowrap; font-size: 0.7rem; padding: 8px 13px; }
-      .stage-bar { padding: 10px 14px; font-size: 0.66rem; flex-wrap: wrap; gap: 6px; }
+      .stage-tab { white-space: nowrap; font-size: 0.66rem; padding: 9px 6px; text-align: center; border-radius: 12px; }
+      .stage-frame { border-radius: 20px; width: 100%; }
+      .stage-bar { padding: 10px 14px; font-size: 0.64rem; flex-wrap: wrap; gap: 4px; }
       .stage-body { padding: 12px; }
-      .app-android-split { gap: 14px; }
-      .app-android-split > div:first-child { margin: 0 auto; }
-      .phone-sheet-preview { padding: 16px; }
+      .app-android-split { gap: 14px; width: 100%; }
+      .app-android-split > div:first-child { margin: 0 auto; width: 100%; max-width: 280px; }
+      .phone-sheet-preview { padding: 14px; }
       .app-win-cmd { grid-template-columns: 1fr; }
-      .feature-item { grid-template-columns: 34px 1fr; gap: 12px; padding: 20px 0; }
-      .platform-box { padding: 20px; border-radius: 22px; }
+      .feature-item { grid-template-columns: 30px 1fr; gap: 10px; padding: 18px 0; }
+      .platform-box { padding: 18px; border-radius: 20px; width: 100%; }
+      .platform-box li { flex-wrap: wrap; gap: 4px; }
       .platform-box .btn { width: 100%; justify-content: center; }
-      footer { padding: 28px 0 36px; flex-direction: column; align-items: flex-start; }
+      footer { padding: 24px 0 32px; flex-direction: column; align-items: flex-start; }
     }
   </style>
 </head>
