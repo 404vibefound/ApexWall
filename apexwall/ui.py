@@ -20,7 +20,7 @@ from typing import Any
 import customtkinter as ctk
 from PIL import Image
 
-from .config import APP_NAME, DEFAULT_HEADERS, LIVE_DIR, THEME, WALLPAPERS_DIR, ensure_directories
+from .config import APP_NAME, APP_VERSION, DEFAULT_HEADERS, LIVE_DIR, THEME, WALLPAPERS_DIR, ensure_directories
 from .extractor import ExtractionResult, extract_from_local_file, extract_from_url
 from .history import add_history_entry, delete_history_entry, load_history
 from .http_client import http_get
@@ -33,6 +33,7 @@ from .live_wallpaper import (
     stop_native_video_wallpaper,
 )
 from .taskbar_tint import apply_translucent_taskbar, extract_taskbar_color, reset_translucent_taskbar
+from .updater import DesktopUpdateInfo, check_for_update, cleanup_old_updates, download_and_apply_update
 from .wallpaper import apply_wallpaper, get_physical_screen_size, save_lossless_png
 from .web_discover import DiscoverItem, search_discover
 
@@ -203,6 +204,7 @@ class ApexWallApp(_BaseCTk):
         self.after(250, lambda: self._run_discover_search(""))
         self.after(600, self._animate_hud_pulse)
         self.after(900, self._init_taskbar_sync)
+        self.after(1500, self._check_background_update)
 
         self.log("INFO", f"{APP_NAME} // ENGINE v2 online. Vault: {WALLPAPERS_DIR}")
         if DND_AVAILABLE:
@@ -254,6 +256,44 @@ class ApexWallApp(_BaseCTk):
                 pass
 
         threading.Thread(target=_beep, daemon=True).start()
+
+    def _check_background_update(self, manual: bool = False) -> None:
+        """Check and download desktop updates silently in the background."""
+        def _worker() -> None:
+            cleanup_old_updates()
+            info: DesktopUpdateInfo | None = None
+            try:
+                info = check_for_update()
+            except Exception as exc:
+                if manual:
+                    self.after(0, lambda: self.log("WARN", f"Update check failed: {exc}"))
+                return
+
+            if info is None:
+                if manual:
+                    self.after(0, lambda: self._show_toast(f"APEXWALL v{APP_VERSION} IS UP TO DATE"))
+                return
+
+            self.after(0, lambda: self.update_btn.configure(text=f"UPDATING v{info.latest_version}", width=130))
+            self.after(0, lambda: self.log("INFO", f"Downloading desktop update v{info.latest_version} in background..."))
+
+            def _on_prog(p: float) -> None:
+                pct = int(p * 100)
+                self.after(0, lambda: self.update_btn.configure(text=f"v{info.latest_version} • {pct}%"))
+
+            try:
+                staged = download_and_apply_update(info.download_url, on_progress=_on_prog)
+                if getattr(sys, "frozen", False):
+                    self.after(0, lambda: self._show_toast(f"RESTARTING TO APPLY v{info.latest_version}..."))
+                    self.after(900, self.destroy)
+                else:
+                    self.after(0, lambda: self.update_btn.configure(text=f"v{APP_VERSION}", width=74))
+                    self.after(0, lambda: self._show_toast(f"UPDATE v{info.latest_version} READY AT {staged.name}"))
+            except Exception as exc:
+                self.after(0, lambda: self.update_btn.configure(text=f"v{APP_VERSION}", width=74))
+                self.after(0, lambda: self.log("WARN", f"Background update failed: {exc}"))
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def _bind_hover_glow(self, widget: ctk.CTkFrame | ctk.CTkButton, normal_border: str, glow_border: str) -> None:
         widget.bind("<Enter>", lambda _e: widget.configure(border_color=glow_border), add="+")
@@ -345,6 +385,22 @@ class ApexWallApp(_BaseCTk):
         # Top-Right Controls
         controls = ctk.CTkFrame(header, fg_color="transparent")
         controls.grid(row=0, column=2, padx=14, pady=8, sticky="e")
+
+        self.update_btn = ctk.CTkButton(
+            controls,
+            text=f"v{APP_VERSION}",
+            width=74,
+            height=30,
+            corner_radius=15,
+            fg_color=THEME["bg_card"],
+            hover_color=THEME["bg_card_hover"],
+            border_width=1,
+            border_color=THEME["border_glass"],
+            font=ctk.CTkFont(family=self.font_mono, size=11, weight="bold"),
+            text_color=THEME["border_neon"],
+            command=lambda: self._check_background_update(manual=True),
+        )
+        self.update_btn.pack(side="left", padx=(0, 8))
 
         self.sfx_btn = ctk.CTkButton(
             controls,
