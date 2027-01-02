@@ -596,6 +596,21 @@ class ApexWallApp(_BaseCTk):
         browse_btn.pack(side="left", padx=(0, 8))
         self._bind_hover_glow(browse_btn, THEME["border_glass"], THEME["accent_cyan"])
 
+        self.deploy_target_var = ctk.StringVar(value="Desktop")
+        ctk.CTkOptionMenu(
+            btn_group,
+            variable=self.deploy_target_var,
+            values=["Desktop", "Lock Screen", "Both"],
+            width=118,
+            height=40,
+            corner_radius=2,
+            fg_color=THEME["bg_card"],
+            button_color=THEME["bg_card_hover"],
+            dropdown_fg_color=THEME["bg_glass"],
+            text_color=THEME["accent_cyan"],
+            font=ctk.CTkFont(family=self.font_mono, size=11, weight="bold"),
+        ).pack(side="left", padx=(0, 8))
+
         self.fetch_btn = ctk.CTkButton(
             btn_group,
             text="EXTRACT & IGNITE",
@@ -659,21 +674,6 @@ class ApexWallApp(_BaseCTk):
 
         action_row = ctk.CTkFrame(self.target_strip, fg_color="transparent")
         action_row.grid(row=0, column=2, padx=10, pady=8, sticky="e")
-
-        self.deploy_target_var = ctk.StringVar(value="Desktop")
-        ctk.CTkOptionMenu(
-            action_row,
-            variable=self.deploy_target_var,
-            values=["Desktop", "Lock Screen", "Both"],
-            width=118,
-            height=40,
-            corner_radius=2,
-            fg_color=THEME["bg_card"],
-            button_color=THEME["bg_card_hover"],
-            dropdown_fg_color=THEME["bg_glass"],
-            text_color=THEME["accent_cyan"],
-            font=ctk.CTkFont(family=self.font_mono, size=11, weight="bold"),
-        ).pack(side="left", padx=(0, 6))
 
         self.apply_btn = ctk.CTkButton(
             action_row,
@@ -1686,11 +1686,11 @@ class ApexWallApp(_BaseCTk):
 
             btn_row = ctk.CTkFrame(card, fg_color="transparent")
             btn_row.grid(row=3, column=0, sticky="ew", padx=8, pady=(0, 8))
-            btn_row.grid_columnconfigure((0, 1), weight=1)
+            btn_row.grid_columnconfigure((0, 1, 2), weight=1)
 
             ctk.CTkButton(
                 btn_row,
-                text="LOCK",
+                text="PREVIEW",
                 height=26,
                 corner_radius=2,
                 fg_color=THEME["bg_glass"],
@@ -1699,18 +1699,30 @@ class ApexWallApp(_BaseCTk):
                 border_color=THEME["border_glass"],
                 font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
                 command=lambda it=item: self._select_discover_item(it, auto_apply=False),
-            ).grid(row=0, column=0, sticky="ew", padx=(0, 4))
+            ).grid(row=0, column=0, sticky="ew", padx=(0, 3))
 
             ctk.CTkButton(
                 btn_row,
-                text="DEPLOY",
+                text="DESKTOP",
+                height=26,
+                corner_radius=2,
+                fg_color=THEME["accent_cyan"],
+                hover_color=THEME["accent_magenta"],
+                text_color="#05070E",
+                font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
+                command=lambda it=item: self._select_discover_item(it, auto_apply=True, target_override="Desktop"),
+            ).grid(row=0, column=1, sticky="ew", padx=3)
+
+            ctk.CTkButton(
+                btn_row,
+                text="LOCK SCREEN",
                 height=26,
                 corner_radius=2,
                 fg_color=THEME["accent_magenta"],
                 hover_color=THEME["accent_magenta_hover"],
                 font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
-                command=lambda it=item: self._select_discover_item(it, auto_apply=True),
-            ).grid(row=0, column=1, sticky="ew", padx=(4, 0))
+                command=lambda it=item: self._select_discover_item(it, auto_apply=True, target_override="Lock Screen"),
+            ).grid(row=0, column=2, sticky="ew", padx=(3, 0))
 
         if batch_end < len(loaded):
             self.after(16, lambda: self._render_discover_batch(loaded, start_idx, batch_end))
@@ -1732,9 +1744,16 @@ class ApexWallApp(_BaseCTk):
         )
         self._discover_load_more_btn.grid(row=next_row, column=0, columnspan=3, pady=10, padx=12, sticky="ew")
 
-    def _select_discover_item(self, item: DiscoverItem, auto_apply: bool = False) -> None:
+    def _select_discover_item(
+        self,
+        item: DiscoverItem,
+        auto_apply: bool = False,
+        target_override: str | None = None,
+    ) -> None:
         if self._busy:
             return
+        if target_override:
+            self.deploy_target_var.set(target_override)
         self._play_sfx("ignite")
         self.url_entry.delete(0, "end")
         self.url_entry.insert(0, item.full_url)
