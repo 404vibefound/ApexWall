@@ -32,7 +32,7 @@ from .live_wallpaper import (
     set_lively_wallpaper,
     stop_native_video_wallpaper,
 )
-from .taskbar_tint import apply_translucent_taskbar, extract_taskbar_color, reset_translucent_taskbar
+from .taskbar_tint import _is_translucent_tb_running, apply_translucent_taskbar, extract_taskbar_color, reset_translucent_taskbar
 from .updater import DesktopUpdateInfo, check_for_update, cleanup_old_updates, download_and_apply_update
 from .wallpaper import apply_lockscreen, apply_wallpaper, get_physical_screen_size, save_lossless_png
 from .web_discover import DiscoverItem, fetch_trending_themes, search_discover
@@ -973,13 +973,14 @@ class ApexWallApp(_BaseCTk):
         self.after(2000, self._keep_taskbar_tint)
 
     def _keep_taskbar_tint(self) -> None:
-        """Periodically reinforce translucent acrylic taskbar tint so Explorer doesn't reset it."""
+        """Reinforce built-in transparent taskbar so Windows Explorer doesn't reset it."""
         if self.tb_sync_var.get() and self._active_tb_rgb is not None:
             try:
                 apply_translucent_taskbar(*self._active_tb_rgb)
             except Exception:
                 pass
-        self.after(6000, self._keep_taskbar_tint)
+        delay_ms = 6000 if _is_translucent_tb_running() else 350
+        self.after(delay_ms, self._keep_taskbar_tint)
 
     def _on_tab_changed(self) -> None:
         if self.tabs.get() == "LIVE WALLPAPERS" and not self._live_initialized:

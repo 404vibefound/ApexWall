@@ -129,11 +129,12 @@ def _is_translucent_tb_running() -> bool:
 
 
 def apply_translucent_taskbar(r: int = 0, g: int = 0, b: int = 0, alpha: int = 0x00) -> bool:
-    """Apply crystal-clear transparent mode; defer to TranslucentTB.exe if it is running."""
+    """Apply built-in crystal-clear transparent taskbar on Windows 10/11 (no external app required)."""
     if _is_translucent_tb_running():
         return True
 
     user32 = ctypes.windll.user32
+    dwmapi = getattr(ctypes.windll, "dwmapi", None)
     set_wca = getattr(user32, "SetWindowCompositionAttribute", None)
     if set_wca is None:
         return False
@@ -153,10 +154,18 @@ def apply_translucent_taskbar(r: int = 0, g: int = 0, b: int = 0, alpha: int = 0
         SizeOfData=ctypes.sizeof(policy),
     )
 
+    dwm_none = ctypes.c_int(1)  # DWMSBT_NONE
+    dwm_color_none = ctypes.c_uint(0xFFFFFFFE)  # DWMWA_COLOR_NONE
     ok_any = False
     for hwnd in _get_taskbar_hwnds():
         if set_wca(hwnd, ctypes.byref(data)):
             ok_any = True
+        if dwmapi is not None:
+            try:
+                dwmapi.DwmSetWindowAttribute(hwnd, 38, ctypes.byref(dwm_none), ctypes.sizeof(dwm_none))
+                dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(dwm_color_none), ctypes.sizeof(dwm_color_none))
+            except Exception:
+                pass
 
     _sync_translucent_tb_config(0, 0, 0, 0)
     return ok_any
