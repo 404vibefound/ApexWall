@@ -34,7 +34,7 @@ from .live_wallpaper import (
 )
 from .taskbar_tint import apply_translucent_taskbar, extract_taskbar_color, reset_translucent_taskbar
 from .updater import DesktopUpdateInfo, check_for_update, cleanup_old_updates, download_and_apply_update
-from .wallpaper import apply_wallpaper, get_physical_screen_size, save_lossless_png
+from .wallpaper import apply_lockscreen, apply_wallpaper, get_physical_screen_size, save_lossless_png
 from .web_discover import DiscoverItem, fetch_trending_themes, search_discover
 
 try:
@@ -659,6 +659,21 @@ class ApexWallApp(_BaseCTk):
 
         action_row = ctk.CTkFrame(self.target_strip, fg_color="transparent")
         action_row.grid(row=0, column=2, padx=10, pady=8, sticky="e")
+
+        self.deploy_target_var = ctk.StringVar(value="Desktop")
+        ctk.CTkOptionMenu(
+            action_row,
+            variable=self.deploy_target_var,
+            values=["Desktop", "Lock Screen", "Both"],
+            width=118,
+            height=40,
+            corner_radius=2,
+            fg_color=THEME["bg_card"],
+            button_color=THEME["bg_card_hover"],
+            dropdown_fg_color=THEME["bg_glass"],
+            text_color=THEME["accent_cyan"],
+            font=ctk.CTkFont(family=self.font_mono, size=11, weight="bold"),
+        ).pack(side="left", padx=(0, 6))
 
         self.apply_btn = ctk.CTkButton(
             action_row,
@@ -2110,12 +2125,16 @@ class ApexWallApp(_BaseCTk):
                 png_path, thumb_path = save_lossless_png(res.image_bytes, res.title, res.source_url)
                 self.log("INFO", f"Saved uncompressed PNG: {png_path}")
 
+                target = self.deploy_target_var.get()
                 if apply_to_desktop:
-                    stop_native_video_wallpaper()
-                    logs = apply_wallpaper(png_path)
-                    for note in logs:
-                        self.log("SUCCESS", note)
-                    self._sync_taskbar_to_image(png_path)
+                    if target in ("Desktop", "Both"):
+                        stop_native_video_wallpaper()
+                        for note in apply_wallpaper(png_path):
+                            self.log("SUCCESS", note)
+                        self._sync_taskbar_to_image(png_path)
+                    if target in ("Lock Screen", "Both"):
+                        for note in apply_lockscreen(png_path):
+                            self.log("SUCCESS", note)
 
                 add_history_entry(
                     title=res.title,
@@ -2132,8 +2151,9 @@ class ApexWallApp(_BaseCTk):
                 self.after(0, self._refresh_library)
                 self.after(0, self._update_hud_telemetry)
                 self.after(0, lambda: self._play_sfx("deploy"))
+                target_tag = target.upper()
                 toast_msg = (
-                    f"WALLPAPER DEPLOYED // {res.width}×{res.height}"
+                    f"{target_tag} DEPLOYED // {res.width}×{res.height}"
                     if apply_to_desktop
                     else f"ARCHIVED TO VAULT // {res.width}×{res.height}"
                 )
@@ -2218,20 +2238,38 @@ class ApexWallApp(_BaseCTk):
 
             ctk.CTkButton(
                 btn_row,
-                text="DEPLOY",
+                text="DESKTOP",
                 height=26,
                 corner_radius=2,
                 fg_color=THEME["accent_cyan"],
                 hover_color=THEME["accent_magenta"],
                 text_color="#05070E",
                 font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
-                command=lambda e=entry: self._reapply_entry(e),
-            ).grid(row=0, column=0, sticky="ew", padx=(0, 6))
+                command=lambda e=entry: self._reapply_entry(e, target="Desktop"),
+            ).grid(row=0, column=0, sticky="ew", padx=(0, 4))
+
+            next_col = 1
+            if entry.get("media_type") != "video":
+                ctk.CTkButton(
+                    btn_row,
+                    text="LOCK",
+                    width=54,
+                    height=26,
+                    corner_radius=2,
+                    fg_color=THEME["bg_glass"],
+                    hover_color=THEME["bg_card_hover"],
+                    border_width=1,
+                    border_color=THEME["accent_violet"],
+                    text_color=THEME["accent_cyan"],
+                    font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
+                    command=lambda e=entry: self._reapply_entry(e, target="Lock Screen"),
+                ).grid(row=0, column=1, padx=(0, 4))
+                next_col = 2
 
             ctk.CTkButton(
                 btn_row,
                 text="DEL",
-                width=52,
+                width=46,
                 height=26,
                 corner_radius=2,
                 fg_color="#230E18",
@@ -2241,7 +2279,7 @@ class ApexWallApp(_BaseCTk):
                 text_color=THEME["accent_magenta"],
                 font=ctk.CTkFont(family=self.font_mono, size=10, weight="bold"),
                 command=lambda eid=entry["id"]: self._delete_entry(eid),
-            ).grid(row=0, column=1)
+            ).grid(row=0, column=next_col)
 
     def _render_placeholder_thumb(self, card: ctk.CTkFrame, entry: dict[str, Any]) -> None:
         label = "[ VIDEO LOOP ]" if entry.get("media_type") == "video" else "[ WALLPAPER ]"
@@ -2255,7 +2293,7 @@ class ApexWallApp(_BaseCTk):
             text_color=THEME["text_muted"],
         ).grid(row=0, column=0, sticky="ew", padx=6, pady=(6, 4))
 
-    def _reapply_entry(self, entry: dict[str, Any]) -> None:
+    def _reapply_entry(self, entry: dict[str, Any], target: str = "Desktop") -> None:
         local_path = entry.get("local_path", "")
         if not local_path or not Path(local_path).exists():
             self._play_sfx("error")
@@ -2269,6 +2307,11 @@ class ApexWallApp(_BaseCTk):
                     msg = set_lively_wallpaper(local_path)
                     self.log("SUCCESS", msg)
                     toast = f"LIVE LOOP DEPLOYED // {entry.get('title', 'VIDEO')[:24]}"
+                elif target == "Lock Screen":
+                    for note in apply_lockscreen(local_path):
+                        self.log("SUCCESS", note)
+                    w, h = entry.get("width", 0), entry.get("height", 0)
+                    toast = f"LOCK SCREEN DEPLOYED // {w}×{h}"
                 else:
                     stop_native_video_wallpaper()
                     logs = apply_wallpaper(local_path)
@@ -2276,7 +2319,7 @@ class ApexWallApp(_BaseCTk):
                         self.log("SUCCESS", note)
                     self._sync_taskbar_to_image(local_path)
                     w, h = entry.get("width", 0), entry.get("height", 0)
-                    toast = f"WALLPAPER DEPLOYED // {w}×{h}"
+                    toast = f"DESKTOP DEPLOYED // {w}×{h}"
                 self.after(0, lambda: self._play_sfx("deploy"))
                 self.after(0, lambda t=toast: self._show_toast(t))
                 self._set_busy(False, toast)

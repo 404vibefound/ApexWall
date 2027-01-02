@@ -8,6 +8,7 @@ import io
 import os
 import re
 import shutil
+import subprocess
 import winreg
 from pathlib import Path
 
@@ -122,3 +123,35 @@ def apply_wallpaper(png_path: Path | str) -> list[str]:
 
     logs.append(f"Applied native-fitted lossless wallpaper: {abs_path}")
     return logs
+
+
+def apply_lockscreen(image_path: Path | str) -> list[str]:
+    """Set the Windows 10/11 Lock Screen image independently using WinRT LockScreen API."""
+    abs_path = str(Path(image_path).resolve())
+    escaped = abs_path.replace("'", "''")
+    ps_script = (
+        "Add-Type -AssemblyName System.Runtime.WindowsRuntime; "
+        "$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | "
+        "Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and "
+        "$_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]; "
+        "$asTaskAction = ([System.WindowsRuntimeSystemExtensions].GetMethods() | "
+        "Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and "
+        "$_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' })[0]; "
+        "$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]; "
+        "$null = [Windows.System.UserProfile.LockScreen, Windows.System.UserProfile, ContentType = WindowsRuntime]; "
+        f"$op = [Windows.Storage.StorageFile]::GetFileFromPathAsync('{escaped}'); "
+        "$sf = $asTaskGeneric.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null, @($op)).GetAwaiter().GetResult(); "
+        "$act = [Windows.System.UserProfile.LockScreen]::SetImageFileAsync($sf); "
+        "$asTaskAction.Invoke($null, @($act)).GetAwaiter().GetResult();"
+    )
+    proc = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
+    )
+    if proc.returncode != 0:
+        err = proc.stderr.strip() or proc.stdout.strip() or f"Exit code {proc.returncode}"
+        raise RuntimeError(f"Lock Screen update failed: {err}")
+    return [f"Applied Windows Lock Screen wallpaper: {abs_path}"]
