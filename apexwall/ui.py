@@ -285,7 +285,12 @@ class ApexWallApp(_BaseCTk):
                 staged = download_and_apply_update(info.download_url, on_progress=_on_prog)
                 if getattr(sys, "frozen", False):
                     self.after(0, lambda: self._show_toast(f"RESTARTING TO APPLY v{info.latest_version}..."))
-                    self.after(900, self.destroy)
+                    def _quit_for_update() -> None:
+                        try:
+                            self.destroy()
+                        finally:
+                            os._exit(0)
+                    self.after(900, _quit_for_update)
                 else:
                     self.after(0, lambda: self.update_btn.configure(text=f"v{APP_VERSION}", width=74))
                     self.after(0, lambda: self._show_toast(f"UPDATE v{info.latest_version} READY AT {staged.name}"))

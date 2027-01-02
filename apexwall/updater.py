@@ -103,14 +103,18 @@ def download_and_apply_update(
         resp.raise_for_status()
         total = int(resp.headers.get("Content-Length") or 0)
         downloaded = 0
+        last_pct = -1
         with open(staged_exe, "wb") as f:
-            for chunk in resp.iter_content(chunk_size=32768):
+            for chunk in resp.iter_content(chunk_size=262144):
                 if not chunk:
                     continue
                 f.write(chunk)
                 downloaded += len(chunk)
                 if on_progress and total > 0:
-                    on_progress(min(1.0, downloaded / total))
+                    pct = int((downloaded / total) * 100)
+                    if pct != last_pct and (pct % 2 == 0 or pct >= 100):
+                        last_pct = pct
+                        on_progress(min(1.0, downloaded / total))
 
     if getattr(sys, "frozen", False):
         current_exe = Path(sys.executable).resolve()
@@ -125,12 +129,11 @@ def download_and_apply_update(
             "set /a tries=0\r\n"
             ":waitloop\r\n"
             "ping 127.0.0.1 -n 2 >nul\r\n"
-            f'del /f /q "{current_exe}" >nul 2>&1\r\n'
-            f'if exist "{current_exe}" (\r\n'
-            "  set /a tries+=1\r\n"
-            "  if %tries% lss 20 goto waitloop\r\n"
-            ")\r\n"
             f'move /y "{staged_exe}" "{current_exe}" >nul 2>&1\r\n'
+            f'if exist "{staged_exe}" (\r\n'
+            "  set /a tries+=1\r\n"
+            "  if %tries% lss 25 goto waitloop\r\n"
+            ")\r\n"
             "ping 127.0.0.1 -n 2 >nul\r\n"
             f'if exist "{current_exe}" start "" "{current_exe}"\r\n'
             'del "%~f0" >nul 2>&1\r\n',
